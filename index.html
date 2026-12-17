@@ -238,6 +238,15 @@ details[open]{padding-bottom:14px}
 .sub{font-size:13px;color:var(--mut);font-weight:600;margin:4px 0 -4px}
 .kids{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto}
 .btnrow{display:flex;flex-wrap:wrap;gap:6px}
+.act.sel{outline:3px solid var(--btn);outline-offset:2px}
+.selecting .act::before{content:"";position:absolute;right:14px;top:14px;width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);background:var(--card);z-index:2}
+.selecting .act.sel::before{background:var(--btn);border-color:var(--btn);box-shadow:inset 0 0 0 4px var(--card)}
+.selecting .act::after{display:none}
+.dragging{opacity:.35}
+#selBar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--card);padding:10px 10px 10px 18px;border-radius:999px;box-shadow:0 18px 40px -12px #000a;border:1px solid var(--line);max-width:calc(100% - 24px);font-weight:600}
+#selBar[hidden]{display:none}
+.danger-btn{background:var(--clinical);color:#fff}
+.danger-btn:disabled{opacity:.5;cursor:default}
 .btnrow .ghost{font-size:14px;padding:8px 12px;min-height:40px}
 </style>
 </head>
@@ -293,8 +302,8 @@ details[open]{padding-bottom:14px}
 </section>
 
 <section class="view" id="v-activities" hidden>
-  <header class="hero"><div><h1>Activities</h1><p>Each activity with its hours, dates and AMCAS profile. Tap one to fill in its description, contact and reflections.</p></div>
-  <div class="acts"><button class="pri" id="newAct" type="button">+ New activity</button></div></header>
+  <header class="hero"><div><h1>Activities</h1><p>Each activity with its hours, dates and AMCAS profile. Tap one to fill in its description, contact and reflections. Drag cards to put them in your own order.</p></div>
+  <div class="acts"><button class="ghost" id="selBtn" type="button">Select</button><button class="pri" id="newAct" type="button">+ New activity</button></div></header>
   <div class="slots" id="slots"></div>
   <div id="acts"></div>
 </section>
@@ -317,15 +326,26 @@ details[open]{padding-bottom:14px}
 </section>
 
 <section class="view" id="v-journal" hidden>
-  <header class="hero"><div><h1>Journal</h1><p>Longer write-ups attached to entries: patient contacts, shadowing days, reflections to draw on for your essays.</p></div>
+  <header class="hero"><div><h1>Journal</h1><p>Write-ups attached to logged sessions: patient stories, shadowing days, reflections to draw on for your essays.</p></div>
   <div class="acts"><button class="pri" id="newJ" type="button">+ New journal entry</button></div></header>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
     <input id="jq" type="search" placeholder="Search journal entries" aria-label="Search journal" style="flex:1 1 260px">
-    <label class="tog"><input type="checkbox" id="jpat"><span>Patient contact only</span></label>
+    <label class="tog"><input type="checkbox" id="jpat"><span>Patient stories only</span></label>
   </div>
   <div class="jgrid" id="jlist"></div>
 </section>
 </main>
+<div id="selBar" hidden><span id="selTxt"></span><button type="button" class="ghost" id="selCancel">Cancel</button><button type="button" class="pri danger-btn" id="selDel">Delete</button></div>
+
+<dialog id="jdlg" aria-labelledby="jTitle">
+<form id="jf">
+  <div class="dh"><h2 id="jTitle">Which session is this about?</h2><button type="button" class="x" id="jClose" aria-label="Close">×</button></div>
+  <p class="help" style="margin:0">A journal entry lives on a logged session. Pick the session, or log a new one.</p>
+  <input id="jSearch" type="search" placeholder="Search sessions by activity, description or date" aria-label="Search sessions" autocomplete="off">
+  <ul class="rows" id="jPick" style="max-height:52vh;overflow:auto"></ul>
+  <div class="dact"><span class="sp"></span><button type="button" class="ghost" id="jNew">Log a new session instead</button></div>
+</form>
+</dialog>
 
 <dialog id="dlg" aria-labelledby="dTitle">
 <form id="f">
@@ -343,10 +363,10 @@ details[open]{padding-bottom:14px}
   <fieldset class="flags"><legend>Labels</legend>
     <label class="tog"><input type="checkbox" id="fl-lead"><span>Leadership</span></label>
     <label class="tog"><input type="checkbox" id="fl-paid"><span>Paid</span></label>
-    <label class="tog"><input type="checkbox" id="fl-patient"><span>Patient contact</span></label>
+    <label class="tog"><input type="checkbox" id="fl-patient"><span>Patient story</span></label>
   </fieldset>
   <details id="dN"><summary>Notes</summary><textarea id="fNotes" rows="3" aria-label="Notes" placeholder="Anything else worth remembering"></textarea></details>
-  <details id="dJ"><summary>Journal entry</summary><p class="help">Paste from Notion. Line breaks, # headings, - bullets and **bold** are kept. Turn on Patient contact above for patient stories.</p><textarea id="fJournal" rows="10" aria-label="Journal entry"></textarea></details>
+  <details id="dJ"><summary>Journal entry</summary><p class="help">Paste from Notion. Line breaks, # headings, - bullets and **bold** are kept. Turn on Patient story above to find it again under Journal.</p><textarea id="fJournal" rows="10" aria-label="Journal entry"></textarea></details>
   <div class="dact"><button type="button" class="ghost danger" id="dDel">Delete</button><span class="sp"></span><button type="button" class="ghost" id="dMore">Save &amp; add another</button><button type="submit" class="pri">Save</button></div>
 </form>
 </dialog>
@@ -365,7 +385,7 @@ details[open]{padding-bottom:14px}
   <fieldset class="flags"><legend>Labels</legend>
     <label class="tog"><input type="checkbox" id="bl-lead"><span>Leadership</span></label>
     <label class="tog"><input type="checkbox" id="bl-paid"><span>Paid</span></label>
-    <label class="tog"><input type="checkbox" id="bl-patient"><span>Patient contact</span></label>
+    <label class="tog"><input type="checkbox" id="bl-patient"><span>Patient story</span></label>
   </fieldset>
   <div class="r2"><label class="f">From<input type="date" id="bFrom" required></label><label class="f">To<input type="date" id="bTo" required></label></div>
   <div id="bRec" style="display:grid;gap:14px">
@@ -449,6 +469,7 @@ details[open]{padding-bottom:14px}
 
 <div id="toast" hidden role="status"><span id="tMsg"></span><button type="button" id="tUndo">Undo</button></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
 {
 const CATS=[
@@ -458,7 +479,7 @@ const CATS=[
   {id:'shadowing',name:'Shadowing'},
   {id:'hobbies',name:'Hobbies'}];
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
-const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient contact'}];
+const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
 const DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
 const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01'};
@@ -485,7 +506,7 @@ const sorted=()=>[...entries].sort((a,b)=>(b.date||'').localeCompare(a.date||'')
 const yearsOf=()=>[...new Set(entries.map(e=>(e.date||'').slice(0,4)).filter(Boolean))].sort();
 const tagsFor=(c,pred)=>{const m={};for(const e of entries)if(e.tag&&(!c||e.cat===c)&&(!pred||pred(e)))m[e.tag]=(m[e.tag]||0)+(+e.hours||0);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
 const recentTags=c=>{const seen=[];for(const e of sorted())if(e.cat===c&&e.tag&&!seen.includes(e.tag)){seen.push(e.tag);if(seen.length>=6)break}return seen};
-const pills=e=>(e.lead?'<span class="pill p-lead">lead</span>':'')+(e.paid?'<span class="pill p-paid">paid</span>':'')+(e.patient?'<span class="pill p-patient">patient</span>':'')+(e.journal?'<span class="pill p-j">journal</span>':'')+(e.from?'<span class="pill p-lump">lump sum</span>':'');
+const pills=e=>(e.lead?'<span class="pill p-lead">lead</span>':'')+(e.paid?'<span class="pill p-paid">paid</span>':'')+(e.patient?'<span class="pill p-patient">story</span>':'')+(e.journal?'<span class="pill p-j">journal</span>':'')+(e.from?'<span class="pill p-lump">lump sum</span>':'');
 
 function note(t){$('#note').textContent=t}
 function toast(msg,undo){undoFn=undo||null;$('#tMsg').textContent=msg;$('#tUndo').hidden=!undo;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true},undo?8000:3500)}
@@ -507,7 +528,7 @@ function renderOverview(){
   $('#heroSub').textContent=loaded?`${fmt(mh)} h so far in ${MONL[+ym.slice(5)-1]} · ${fmt(yh)} h in ${yr} · ${entries.length} entries`:'Hours for your AMCAS application, by category.';
   const T=settings.targets||{};
   let html=CATS.map(c=>{const es=entries.filter(e=>e.cat===c.id);let extra='';
-    if(c.id==='clinical'){const pa=sum(es.filter(e=>e.paid)),pt=sum(es.filter(e=>e.patient));extra=`Volunteer ${fmt(sum(es)-pa)} h · Paid ${fmt(pa)} h${pt?` · ${fmt(pt)} h patient contact`:''}`}
+    if(c.id==='clinical'){const pa=sum(es.filter(e=>e.paid)),pt=entries.filter(e=>e.patient).length;extra=`Volunteer ${fmt(sum(es)-pa)} h · Paid ${fmt(pa)} h${pt?` · ${pt} patient ${pt===1?'story':'stories'}`:''}`}
     return card(c.id,c.name,cv(c.id),es,+T[c.id]||0,tagsFor(c.id),extra)}).join('');
   const le=entries.filter(e=>e.lead);
   html+=card('lead','Leadership','var(--leadership)',le,+T.lead||0,tagsFor('',e=>e.lead),'Counts any entry labelled Leadership, in any category');
@@ -536,7 +557,7 @@ function fillSelect(sel,opts,val){const h=opts.map(([v,l])=>`<option value="${es
 function renderEntries(){
   fillSelect($('#fc'),[['','All categories'],...CATS.map(c=>[c.id,c.name])],F.cat);
   fillSelect($('#ft'),[['','All activities'],...tagsFor(F.cat).map(([t])=>[t,t]).sort((a,b)=>a[0].localeCompare(b[0]))],F.tag);
-  fillSelect($('#ff'),[['','Any label'],['lead','Leadership'],['paid','Paid'],['vol','Volunteer (unpaid)'],['patient','Patient contact'],['journal','Has journal'],['lump','Lump sums']],F.flag);
+  fillSelect($('#ff'),[['','Any label'],['lead','Leadership'],['paid','Paid'],['vol','Volunteer (unpaid)'],['patient','Patient stories'],['journal','Has journal'],['lump','Lump sums']],F.flag);
   fillSelect($('#fy'),[['','All years'],...yearsOf().reverse().map(y=>[y,y])],F.year);
   if($('#q').value!==F.q)$('#q').value=F.q;
   const list=filtered();
@@ -547,7 +568,7 @@ function renderEntries(){
 }
 function csv(){
   const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  return [['Date','From','Category','Activity','Description','Hours','Leadership','Paid','Patient contact','Notes','Journal'],...filtered().map(e=>[e.date,e.from||'',cname(e.cat),e.tag,e.desc,e.hours,e.lead?'yes':'',e.paid?'yes':'',e.patient?'yes':'',e.notes,e.journal])].map(r=>r.map(q).join(',')).join('\n')}
+  return [['Date','From','Category','Activity','Description','Hours','Leadership','Paid','Patient story','Notes','Journal'],...filtered().map(e=>[e.date,e.from||'',cname(e.cat),e.tag,e.desc,e.hours,e.lead?'yes':'',e.paid?'yes':'',e.patient?'yes':'',e.notes,e.journal])].map(r=>r.map(q).join(',')).join('\n')}
 
 /* ---------- activities ---------- */
 function kidsOf(n){return Object.keys(acts).filter(k=>k!==n&&acts[k]?.parent===n)}
@@ -557,22 +578,43 @@ function actInfo(n){
   const es=entries.filter(e=>names.has(e.tag)),dates=es.map(e=>e.date).filter(Boolean).sort();
   const first=dates[0]||'',last=dates[dates.length-1]||'',h=sum(es);
   const cc={};for(const e of es)cc[e.cat]=(cc[e.cat]||0)+(+e.hours||0);const cat=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0]?.[0]||p.cat||'';
-  const lead=sum(es.filter(e=>e.lead)),paid=sum(es.filter(e=>e.paid)),patient=sum(es.filter(e=>e.patient));
+  const lead=sum(es.filter(e=>e.lead)),paid=sum(es.filter(e=>e.paid)),patient=sum(es.filter(e=>e.patient)),stories=es.filter(e=>e.patient).length;
   const ym=today().slice(0,7);let status=p.status&&p.status!=='auto'?p.status:
     p.end&&p.end<ym?'past':p.start&&p.start>ym?'upcoming':!es.length?'upcoming':(new Date()-pd(last))/864e5<=60?'current':'past';
   const start=p.start||first.slice(0,7),end=p.end||(status==='current'?'':last.slice(0,7));
   const range=start?fym(start)+' – '+(end?fym(end):'present'):status==='upcoming'?'Not started':'';
   const sugg=cat==='clinical'?(paid>h/2?TYPES[11]:TYPES[1]):cat==='volunteering'?TYPES[2]:cat==='research'?TYPES[16]:cat==='shadowing'?TYPES[13]:cat==='hobbies'?TYPES[5]:'';
-  return {n,p,kids,es,h,first,last,cat,lead,paid,patient,status,range,type:p.type||'',sugg}}
+  return {n,p,kids,es,h,first,last,cat,lead,paid,patient,stories,status,range,type:p.type||'',sugg}}
 function renderActivities(){
   const names=allActNames(),set=new Set(names);
   const top=names.filter(n=>!(acts[n]?.parent&&set.has(acts[n].parent)&&acts[n].parent!==n)).map(actInfo);
   const am=top.filter(i=>i.p.amcas).length,mm=top.filter(i=>i.p.mm).length;
   $('#slots').innerHTML=`<span class="slot"><b>${am}</b>of ${SLOTS} AMCAS experiences picked</span><span class="slot"><b>${mm}</b>of ${MM_MAX} most meaningful</span><span class="slot"><b>${top.length}</b>activities</span>`;
   const sec=[['current','Current'],['upcoming','Upcoming'],['past','Past']];
-  $('#acts').innerHTML=top.length?sec.map(([k,l])=>{const g=top.filter(i=>i.status===k).sort((a,b)=>b.h-a.h);if(!g.length)return '';
-    return `<div class="secth"><h2>${l}</h2><span>${g.length} · ${fmt(sum(g.flatMap(i=>i.es)))} h</span></div><div class="cats">${g.map(actCard).join('')}</div>`}).join(''):`<div class="card" style="margin-top:16px"><p class="empty">${loaded?'No activities yet. They appear as you log hours, or add one with + New activity.':'Loading…'}</p></div>`;
+  $('#acts').innerHTML=top.length?sec.map(([k,l])=>{const g=top.filter(i=>i.status===k).sort((a,b)=>(a.p.order??1e9)-(b.p.order??1e9)||b.h-a.h);if(!g.length)return '';
+    return `<div class="secth"><h2>${l}</h2><span>${g.length} · ${fmt(sum(g.flatMap(i=>i.es)))} h</span></div><div class="cats" data-sec="${k}">${g.map(actCard).join('')}</div>`}).join(''):`<div class="card" style="margin-top:16px"><p class="empty">${loaded?'No activities yet. They appear as you log hours, or add one with + New activity.':'Loading…'}</p></div>`;
+  initSort();selUpdate();
 }
+let sorts=[],selMode=false;const sel=new Set();
+function initSort(){sorts.forEach(s=>{try{s.destroy()}catch{}});sorts=[];if(!window.Sortable)return;
+  document.querySelectorAll('#acts .cats').forEach(el=>sorts.push(new Sortable(el,{animation:160,delay:180,delayOnTouchOnly:true,disabled:selMode,ghostClass:'dragging',onEnd:ev=>{if(ev.oldIndex!==ev.newIndex)saveOrder()}})))}
+function saveOrder(){const names=[...document.querySelectorAll('#acts .act')].map(c=>c.dataset.act);if(!gh()){openGh();return}
+  commit(d=>{const A={...(d.activities||{})};names.forEach((n,i)=>{A[n]={...(A[n]||{}),order:i}});d.activities=A;return d},'Reorder activities').catch(()=>{toast('Couldn’t save the new order.');load()})}
+function selInfo(){const names=new Set();for(const n of sel){names.add(n);kidsOf(n).forEach(k=>names.add(k))}const es=entries.filter(e=>names.has(e.tag));return {names,es}}
+let delArm=false;
+function selUpdate(){$('#selBar').hidden=!selMode||view!=='activities';$('#selBtn').textContent=selMode?'Done':'Select';
+  document.querySelectorAll('#acts .act').forEach(c=>c.classList.toggle('sel',sel.has(c.dataset.act)));document.body.classList.toggle('selecting',selMode);
+  const {names,es}=selInfo();$('#selTxt').textContent=sel.size?(delArm?`Delete ${sel.size} ${sel.size===1?'activity':'activities'}, ${es.length} entries (${fmt(sum(es))} h)?`:`${sel.size} selected · ${es.length} entries · ${fmt(sum(es))} h`):'Tap cards to select them';
+  $('#selDel').disabled=!sel.size;$('#selDel').textContent=delArm?'Yes, delete':'Delete'}
+function setSel(on){selMode=on;sel.clear();delArm=false;initSort();selUpdate()}
+$('#selBtn').onclick=()=>setSel(!selMode);$('#selCancel').onclick=()=>setSel(false);
+$('#selDel').onclick=async()=>{if(!sel.size)return;if(!delArm){delArm=true;selUpdate();return}
+  if(!gh()){openGh();return}
+  const {names}=selInfo(),gone=entries.filter(e=>names.has(e.tag)),prof={};for(const n of names)if(acts[n])prof[n]=clone(acts[n]);
+  setSel(false);
+  try{await commit(d=>{d.entries=d.entries.filter(e=>!names.has(e.tag));const A={...(d.activities||{})};for(const n of names)delete A[n];d.activities=A;return d},`Delete ${names.size} activities`);
+    toast(`Deleted ${names.size} ${names.size===1?'activity':'activities'} and ${gone.length} entries`,()=>commit(d=>{const ids=new Set(gone.map(e=>e.id));d.entries=d.entries.filter(e=>!ids.has(e.id)).concat(gone);d.activities={...(d.activities||{}),...prof};return d},'Undo delete activities'))}
+  catch{toast('Couldn’t delete them.');load()}};
 function actCard(i){
   const b=[];if(i.p.mm)b.push('Most meaningful');if(i.p.amcas)b.push('On AMCAS');if(i.lead)b.push(`Leadership ${fmt(i.lead)} h`);if(i.paid)b.push(`Paid ${fmt(i.paid)} h`);if(i.kids.length)b.push(`${i.kids.length} grouped`);
   const miss=i.p.amcas&&(!i.p.desc||!i.p.cname)?'<p class="meta" style="color:var(--clinical)">Needs description and contact</p>':'';
@@ -593,7 +635,7 @@ function openAct(n){
   counter($('#aDesc'),$('#aDescN'),DESC_MAX);counter($('#aEssay'),$('#aEssayN'),ESSAY_MAX);
   if(i){const proj=(+p.weekly||0)*weeksLeft();const yrs={};for(const e of i.es){const y=(e.date||'').slice(0,4);yrs[y]=(yrs[y]||0)+(+e.hours||0)}
     $('#aSum').innerHTML=`<b>${fmt(i.h)} h</b><span class="meta" style="margin:0">${esc([i.range,i.es.length+' entries',i.first?'logged '+ldate(i.first)+' to '+ldate(i.last):''].filter(Boolean).join(' · '))}</span>`+
-      `<span class="meta" style="margin:0">${esc(Object.entries(yrs).sort().map(([y,v])=>y+': '+fmt(v)+' h').join(' · '))}${i.lead?' · Leadership '+fmt(i.lead)+' h':''}${i.paid?' · Paid '+fmt(i.paid)+' h':''}${i.patient?' · Patient contact '+fmt(i.patient)+' h':''}</span>`+
+      `<span class="meta" style="margin:0">${esc(Object.entries(yrs).sort().map(([y,v])=>y+': '+fmt(v)+' h').join(' · '))}${i.lead?' · Leadership '+fmt(i.lead)+' h':''}${i.paid?' · Paid '+fmt(i.paid)+' h':''}${i.stories?' · '+i.stories+' patient '+(i.stories===1?'story':'stories'):''}</span>`+
       (proj?`<span class="meta" style="margin:0">Projected by ${esc(goalLabel())}: ${fmt(i.h+proj)} h</span>`:'')+
       (i.kids.length?`<span class="meta" style="margin:0">Includes ${esc(i.kids.map(k=>k+' ('+fmt(sum(entries.filter(e=>e.tag===k)))+' h)').join(', '))}</span>`:'');
     $('#aQuick').innerHTML=i.es.length?`<button type="button" class="ghost" data-q="log">Log hours</button><button type="button" class="ghost" data-q="bulk">Bulk add</button><button type="button" class="ghost" data-q="see">See entries</button><button type="button" class="ghost" data-q="paid1">Mark all paid</button><button type="button" class="ghost" data-q="paid0">Mark all volunteer</button><button type="button" class="ghost" data-q="lead1">Mark all leadership</button><button type="button" class="ghost" data-q="lead0">Clear leadership</button>`:`<button type="button" class="ghost" data-q="log">Log hours</button><button type="button" class="ghost" data-q="bulk">Bulk add</button>`;
@@ -670,8 +712,8 @@ function renderStats(){
   $('#byyear').innerHTML=yy.length?yy.map(([y,t,by])=>`<div class="hrow" style="grid-template-columns:3.2em minmax(0,1fr) 4.6em"><span class="lab">${y}</span><span class="track" style="height:22px;border-radius:8px;background:transparent">${by.filter(x=>x[1]).map(([c,v])=>`<i style="--c:${cv(c)};width:${v/ym*100}%" title="${esc(cname(c))}: ${fmt(v)} h"></i>`).join('')}</span><span class="val">${fmt(t)} h</span></div>`).join('')+'<p class="meta">Each bar is split by category, same colours as above.</p>':'<p class="empty">No data yet.</p>';
   const tg=(()=>{const m={};for(const e of es)if(e.tag){const k2=e.cat+'|'+e.tag;m[k2]=(m[k2]||0)+(+e.hours||0)}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12)})(),tm=Math.max(1,...tg.map(x=>x[1]));
   $('#bytag').innerHTML=tg.length?tg.map(([k2,v])=>{const i=k2.indexOf('|');return hr(cv(k2.slice(0,i)),k2.slice(i+1),v,tm)}).join(''):'<p class="empty">No hours in this period.</p>';
-  const cl=es.filter(e=>e.cat==='clinical'),L=[['var(--clinical)','Clinical, volunteer',sum(cl.filter(e=>!e.paid))],['var(--clinical)','Clinical, paid',sum(cl.filter(e=>e.paid))],['var(--leadership)','Leadership (any category)',sum(es.filter(e=>e.lead))],['var(--clinical)','Patient contact',sum(es.filter(e=>e.patient))],['var(--volunteering)','Paid, all categories',sum(es.filter(e=>e.paid))]],lm=Math.max(1,...L.map(x=>x[2]));
-  $('#bylabel').innerHTML=L.map(([c,l,v])=>hr(c,l,v,lm)).join('')+'<p class="meta">Labels overlap categories, so these don’t add up to the total.</p>';
+  const cl=es.filter(e=>e.cat==='clinical'),L=[['var(--clinical)','Clinical, volunteer',sum(cl.filter(e=>!e.paid))],['var(--clinical)','Clinical, paid',sum(cl.filter(e=>e.paid))],['var(--leadership)','Leadership (any category)',sum(es.filter(e=>e.lead))],['var(--volunteering)','Paid, all categories',sum(es.filter(e=>e.paid))]],lm=Math.max(1,...L.map(x=>x[2]));
+  $('#bylabel').innerHTML=L.map(([c,l,v])=>hr(c,l,v,lm)).join('')+`<p class="meta">${es.filter(e=>e.patient).length} patient stories in this period. Labels overlap categories, so these don’t add up to the total.</p>`;
   let start,end;if(period==='all'){end=new Date();start=new Date(end);start.setDate(start.getDate()-364)}else{start=new Date(+period,0,1);end=new Date(+period,11,31)}
   $('#heatTitle').textContent=period==='all'?'Activity, last 12 months':'Activity, '+period;
   const byd={};for(const e of entries)byd[e.date]=(byd[e.date]||0)+(+e.hours||0);
@@ -696,13 +738,13 @@ function md(t){
 function renderJournal(){
   const q=$('#jq').value.trim().toLowerCase(),pat=$('#jpat').checked;
   const js=sorted().filter(e=>e.journal&&(!pat||e.patient)&&(!q||[e.desc,e.tag,e.journal].join(' ').toLowerCase().includes(q)));
-  $('#jlist').innerHTML=js.length?js.map(e=>`<article class="jcard" style="--c:${cv(e.cat)}"><header><span class="dot"></span>${esc(ldate(e.date))} · ${esc(cname(e.cat))}${e.tag?' · '+esc(e.tag):''} · ${fmt(+e.hours||0)} h${e.patient?'<span class="pill p-patient">patient contact</span>':''}</header><h3>${esc(e.desc||'Untitled')}</h3><div class="jbody">${md(e.journal)}</div><button class="ghost edit" type="button" data-id="${esc(e.id)}">Edit</button></article>`).join(''):`<div class="card"><p class="empty">${q||pat?'No journal entries match.':'No journal entries yet. Open any entry and paste your Notion write-up under Journal entry, or start a new one above.'}</p></div>`;
+  $('#jlist').innerHTML=js.length?js.map(e=>`<article class="jcard" style="--c:${cv(e.cat)}"><header><span class="dot"></span>${esc(ldate(e.date))} · ${esc(cname(e.cat))}${e.tag?' · '+esc(e.tag):''} · ${fmt(+e.hours||0)} h${e.patient?'<span class="pill p-patient">patient story</span>':''}</header><h3>${esc(e.desc||'Untitled')}</h3><div class="jbody">${md(e.journal)}</div><button class="ghost edit" type="button" data-id="${esc(e.id)}">Edit</button></article>`).join(''):`<div class="card"><p class="empty">${q||pat?'No journal entries match.':'No journal entries yet. Open any entry and paste your Notion write-up under Journal entry, or start a new one above.'}</p></div>`;
 }
 
 /* ---------- render / routing ---------- */
 const VIEWS=['overview','entries','activities','stats','journal'];
 function render(){({overview:renderOverview,entries:renderEntries,activities:renderActivities,stats:renderStats,journal:renderJournal})[view]()}
-function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'overview';
+function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'overview';if(view!=='activities'&&selMode)setSel(false);
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view));render()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
@@ -721,7 +763,7 @@ function openDlg(d={},id=null){
   editId=id;editFrom=d.from||'';$('#dTitle').textContent=id?'Edit entry':'Log hours';$('#dDel').hidden=!id;$('#dMore').hidden=!!id;
   const c=d.cat||'clinical';const r=$('#cat-'+c);if(r)r.checked=true;
   $('#fTag').value=d.tag||'';$('#fDesc').value=d.desc||'';$('#fDate').value=d.date||today();$('#fHours').value=d.hours??'';
-  $('#fNotes').value=d.notes||'';$('#fJournal').value=d.journal||'';$('#dN').open=!!d.notes;$('#dJ').open=!!d.journal||!!d.openJ;
+  $('#fNotes').value=d.notes||'';$('#fJournal').value=d.journal||'';$('#dN').open=!!d.notes;$('#dJ').open=!!d.journal||!!d.openJ;if(d.openJ&&id)setTimeout(()=>$('#fJournal').focus(),60);
   for(const f of FLAGS)$('#fl-'+f.id).checked=!!d[f.id];
   refreshTagChips();if(!dlg.open)dlg.showModal();setTimeout(()=>(d.tag?$('#fDesc'):$('#fTag')).focus(),30)}
 function closeDlg(){dlg.close();editId=null}
@@ -849,11 +891,18 @@ $('#tf').addEventListener('submit',async e=>{e.preventDefault();const next={targ
 
 /* ---------- events ---------- */
 $('#newBtn').onclick=()=>openDlg({cat:view==='entries'&&F.cat?F.cat:undefined});
-$('#newJ').onclick=()=>openDlg({openJ:true});
+const jdlg=$('#jdlg');
+function renderPick(){const q=$('#jSearch').value.trim().toLowerCase();
+  const list=sorted().filter(e=>!q||[e.desc,e.tag,cname(e.cat),e.date,ldate(e.date)].join(' ').toLowerCase().includes(q)).slice(0,80);
+  $('#jPick').innerHTML=list.length?list.map(e=>`<li>${rowHTML(e).replace('data-id=','data-pick=')}</li>`).join(''):'<li><p class="empty">No sessions match.</p></li>'}
+$('#newJ').onclick=()=>{$('#jSearch').value='';renderPick();jdlg.showModal();setTimeout(()=>$('#jSearch').focus(),30)};
+$('#jSearch').addEventListener('input',renderPick);$('#jClose').onclick=()=>jdlg.close();
+$('#jPick').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const x=entries.find(y=>y.id===b.dataset.pick);jdlg.close();if(x)openDlg({...x,openJ:true},x.id)});
+$('#jNew').onclick=()=>{jdlg.close();openDlg({openJ:true})};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
   const bk=e.target.closest('[data-bulk]');if(bk){openBulk({});return}
-  const ac=e.target.closest('[data-act]');if(ac){openAct(ac.dataset.act);return}
+  const ac=e.target.closest('[data-act]');if(ac){if(selMode){const n=ac.dataset.act;sel.has(n)?sel.delete(n):sel.add(n);delArm=false;selUpdate()}else openAct(ac.dataset.act);return}
   const a=e.target.closest('[data-add]');if(a){a.dataset.add==='lead'?openDlg({lead:true}):openDlg({cat:a.dataset.add});return}
   const r=e.target.closest('[data-rep]');if(r){const x=entries.find(y=>y.id===r.dataset.rep);if(x)openDlg({cat:x.cat,tag:x.tag,desc:x.desc,hours:x.from?'':x.hours,lead:x.lead,paid:x.paid});return}
   const t=e.target.closest('[data-tag]');if(t){Object.assign(F,{q:'',cat:'',flag:'',year:'',tag:t.dataset.tag});location.hash='entries';return}
