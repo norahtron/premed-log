@@ -481,7 +481,7 @@ const CATS=[
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
-const DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
+const MIN_ENTRIES=3,DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
 const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01'};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -587,15 +587,19 @@ function actInfo(n){
   return {n,p,kids,es,h,first,last,cat,lead,paid,patient,stories,status,range,type:p.type||'',sugg}}
 function renderActivities(){
   const names=allActNames(),set=new Set(names);
-  const top=names.filter(n=>!(acts[n]?.parent&&set.has(acts[n].parent)&&acts[n].parent!==n)).map(actInfo);
+  const all=names.filter(n=>!(acts[n]?.parent&&set.has(acts[n].parent)&&acts[n].parent!==n)).map(actInfo);
+  // activities with fewer than MIN_ENTRIES sessions stay off the list unless you gave them a profile or grouped others under them
+  const keep=i=>i.es.length>=MIN_ENTRIES||i.kids.length||Object.keys(i.p).some(k=>k!=='order'&&k!=='parent');
+  const top=showSmall?all:all.filter(keep),hidden=all.filter(i=>!keep(i));
   const am=top.filter(i=>i.p.amcas).length,mm=top.filter(i=>i.p.mm).length;
   $('#slots').innerHTML=`<span class="slot"><b>${am}</b>of ${SLOTS} AMCAS experiences picked</span><span class="slot"><b>${mm}</b>of ${MM_MAX} most meaningful</span><span class="slot"><b>${top.length}</b>activities</span>`;
   const sec=[['current','Current'],['upcoming','Upcoming'],['past','Past']];
   $('#acts').innerHTML=top.length?sec.map(([k,l])=>{const g=top.filter(i=>i.status===k).sort((a,b)=>(a.p.order??1e9)-(b.p.order??1e9)||b.h-a.h);if(!g.length)return '';
     return `<div class="secth"><h2>${l}</h2><span>${g.length} · ${fmt(sum(g.flatMap(i=>i.es)))} h</span></div><div class="cats" data-sec="${k}">${g.map(actCard).join('')}</div>`}).join(''):`<div class="card" style="margin-top:16px"><p class="empty">${loaded?'No activities yet. They appear as you log hours, or add one with + New activity.':'Loading…'}</p></div>`;
+  if(hidden.length)$('#acts').insertAdjacentHTML('beforeend',`<p class="meta" style="margin-top:22px;text-align:center"><button type="button" class="link" id="smallBtn" style="text-decoration:underline;cursor:pointer;min-height:44px">${showSmall?'Hide':'Show'} ${hidden.length} one-off ${hidden.length===1?'activity':'activities'} with fewer than ${MIN_ENTRIES} entries</button></p>`);
   initSort();selUpdate();
 }
-let sorts=[],selMode=false;const sel=new Set();
+let sorts=[],selMode=false,showSmall=false;const sel=new Set();
 function initSort(){sorts.forEach(s=>{try{s.destroy()}catch{}});sorts=[];if(!window.Sortable)return;
   document.querySelectorAll('#acts .cats').forEach(el=>sorts.push(new Sortable(el,{animation:160,delay:180,delayOnTouchOnly:true,disabled:selMode,ghostClass:'dragging',onEnd:ev=>{if(ev.oldIndex!==ev.newIndex)saveOrder()}})))}
 function saveOrder(){const names=[...document.querySelectorAll('#acts .act')].map(c=>c.dataset.act);if(!gh()){openGh();return}
@@ -901,6 +905,7 @@ $('#jPick').addEventListener('click',e=>{const b=e.target.closest('[data-pick]')
 $('#jNew').onclick=()=>{jdlg.close();openDlg({openJ:true})};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
+  if(e.target.closest('#smallBtn')){showSmall=!showSmall;renderActivities();return}
   const bk=e.target.closest('[data-bulk]');if(bk){openBulk({});return}
   const ac=e.target.closest('[data-act]');if(ac){if(selMode){const n=ac.dataset.act;sel.has(n)?sel.delete(n):sel.add(n);delArm=false;selUpdate()}else openAct(ac.dataset.act);return}
   const a=e.target.closest('[data-add]');if(a){a.dataset.add==='lead'?openDlg({lead:true}):openDlg({cat:a.dataset.add});return}
