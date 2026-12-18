@@ -14,7 +14,7 @@
 --card:light-dark(#fbf6ee,#28201a);--card2:light-dark(#f2e8d9,#332820);
 --ink:light-dark(#2b1f16,#f2e8da);--mut:light-dark(#7b6956,#ab9a86);--line:light-dark(#e4d6c1,#41352b);
 --btn:light-dark(#36261b,#f2e8da);--btnink:light-dark(#fbf6ee,#22190f);
---clinical:#c4553b;--volunteering:#2c8790;--leadership:#c08a1c;--research:#5464b2;--shadowing:#9a5389;--hobbies:#6d8a34;
+--clinical:#c4553b;--volunteering:#2c8790;--leadership:#c08a1c;--research:#5464b2;--shadowing:#9a5389;--hobbies:#6d8a34;--teaching:#c25a7c;
 --sh:0 1px 0 light-dark(#ffffffb0,#ffffff10) inset,0 18px 40px -22px light-dark(#5a3b1f70,#000c),0 2px 8px light-dark(#5a3b1f1c,#0006);
 --r:22px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -287,7 +287,7 @@ window.THEME={
   lilac:{n:'Lilac',l:['#e0dbe9','#bfb2d4','#f3f0f8','#faf8fc','#ece7f3','#241d30','#6c6380','#dbd4e6','#2c2340'],d:['#15121b','#241e30','#1f1a28','#221d2b','#2c2636','#ebe5f4','#a59cb6','#3b3349','#ebe5f4']},
   slate:{n:'Slate',l:['#e2e1de','#c2c0ba','#f4f3f1','#fbfbfa','#eeedea','#1f1f1d','#6c6b66','#dcdbd7','#262624'],d:['#131313','#222221','#1b1b1a','#1f1f1e','#292928','#ededeb','#a09f9a','#3a3a38','#ededeb']}},
  FONTS:{grotesk:['Schibsted Grotesk','Clean grotesk (default)'],dm:['DM Sans','Soft sans','DM+Sans:wght@400;500;600;700;800'],nunito:['Nunito','Rounded','Nunito:wght@400;600;700;800'],atkinson:['Atkinson Hyperlegible','Extra readable','Atkinson+Hyperlegible:wght@400;700'],fraunces:['Fraunces','Bookish serif','Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800'],plex:['IBM Plex Mono','Typewriter mono','IBM+Plex+Mono:wght@400;500;600;700']},
- CATS:['clinical','volunteering','leadership','research','shadowing','hobbies'],
+ CATS:['clinical','volunteering','research','shadowing','teaching','hobbies','leadership'],
  DEF:{mode:'system',pal:'sand',font:'grotesk',r:22,deco:true,grain:true,cats:{}},
  apply(t){t={...this.DEF,...(t||{})};t.cats={...(t.cats||{})};const R=document.documentElement,s=R.style;
   if(t.mode==='light'||t.mode==='dark')R.dataset.theme=t.mode;else R.removeAttribute('data-theme');
@@ -564,6 +564,7 @@ const CATS=[
   {id:'volunteering',name:'Non-medical volunteering',short:'Volunteering'},
   {id:'research',name:'Research'},
   {id:'shadowing',name:'Shadowing'},
+  {id:'teaching',name:'Teaching & tutoring',short:'Teaching'},
   {id:'hobbies',name:'Hobbies'},
   {id:'leadership',name:'Leadership'}];
 // leadership hours = entries logged as Leadership plus entries in other categories with the Leadership label
@@ -572,7 +573,7 @@ const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
 const DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
-const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01',minHours:10};
+const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,teaching:0,hobbies:0,lead:150},goalDate:'2027-06-01',minHours:10};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 let entries=[],acts={},settings=JSON.parse(JSON.stringify(DEF)),loaded=false,editId=null,curAct=null,view='overview',period='all',undoFn=null,toastT=0;
@@ -674,7 +675,7 @@ function actInfo(n){
     p.end&&p.end<ym?'past':p.start&&p.start>ym?'upcoming':!es.length?'upcoming':(new Date()-pd(last))/864e5<=60?'current':'past';
   const start=p.start||first.slice(0,7),end=p.end||(status==='current'?'':last.slice(0,7));
   const range=start?fym(start)+' – '+(end?fym(end):'present'):status==='upcoming'?'Not started':'';
-  const sugg=cat==='clinical'?(paid>h/2?TYPES[11]:TYPES[1]):cat==='volunteering'?TYPES[2]:cat==='research'?TYPES[16]:cat==='shadowing'?TYPES[13]:cat==='hobbies'?TYPES[5]:cat==='leadership'?TYPES[8]:'';
+  const sugg=cat==='clinical'?(paid>h/2?TYPES[11]:TYPES[1]):cat==='volunteering'?TYPES[2]:cat==='research'?TYPES[16]:cat==='shadowing'?TYPES[13]:cat==='teaching'?TYPES[18]:cat==='hobbies'?TYPES[5]:cat==='leadership'?TYPES[8]:'';
   return {n,p,kids,es,h,first,last,cat,lead,paid,patient,stories,status,range,type:p.type||'',sugg}}
 function renderActivities(){
   const names=allActNames(),set=new Set(names);
