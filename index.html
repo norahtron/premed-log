@@ -385,7 +385,7 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
     <div class="card"><h2>Category colors</h2><p class="help" style="margin:0 0 6px">Used for dots, bars and charts everywhere.</p><div id="thCats"></div>
       <div class="btnrow" style="margin-top:12px"><button class="ghost" id="thCatReset" type="button">Reset colors</button></div></div>
     <div class="card"><h2>Activities tab</h2>
-      <div class="srow"><label class="lab" for="sMin">Hide activities with fewer than this many entries</label><input type="number" id="sMin" min="1" max="50" step="1" inputmode="numeric" style="max-width:120px"><p class="help">They stay one click away under “Show one-off activities”, and their hours still count everywhere.</p></div></div>
+      <div class="srow"><label class="lab" for="sMin">Hide activities with fewer than this many hours</label><input type="number" id="sMin" min="0" max="500" step="1" inputmode="decimal" style="max-width:120px"><p class="help">Upcoming activities and ones picked for AMCAS always show. Any activity can be set to always show or always hide in its profile, or with Select on the Activities tab. Hidden ones stay one click away, and their hours still count everywhere.</p></div></div>
     <div class="card"><h2>Goals and data</h2>
       <div class="srow"><div class="seg"><button class="ghost" type="button" data-go="targetsBtn">Edit targets and goal date</button><button class="ghost" type="button" data-go="bkBtn">Download backup</button><button class="ghost" type="button" data-go="syncBtn">Data connection</button></div>
       <p class="help">Your data lives in your private GitHub repo. A backup file is a good idea before big changes.</p></div></div>
@@ -402,7 +402,7 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
   <div class="jgrid" id="jlist"></div>
 </section>
 </main>
-<div id="selBar" hidden><span id="selTxt"></span><button type="button" class="ghost" id="selCancel">Cancel</button><button type="button" class="pri danger-btn" id="selDel">Delete</button></div>
+<div id="selBar" hidden><span id="selTxt"></span><button type="button" class="ghost" id="selCancel">Cancel</button><button type="button" class="ghost" id="selVis">Hide</button><button type="button" class="pri danger-btn" id="selDel">Delete</button></div>
 
 <dialog id="cdlg" aria-labelledby="cTitle">
 <div style="display:grid;gap:14px">
@@ -490,6 +490,7 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
   <div class="r2">
     <label class="f">AMCAS experience type<select id="aType"></select></label>
     <label class="f">Status<select id="aStatus"><option value="auto">Automatic (from entries)</option><option value="current">Current</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select></label>
+    <label class="f">On the Activities tab<select id="aVis"><option value="">Automatic (hide under the hours cutoff)</option><option value="show">Always show</option><option value="hide">Always hide</option></select></label>
   </div>
   <div class="flags">
     <label class="tog"><input type="checkbox" id="aAmcas"><span>Listing on AMCAS</span></label>
@@ -561,7 +562,7 @@ const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
 const DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
-const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01',minEntries:3};
+const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01',minHours:10};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 let entries=[],acts={},settings=JSON.parse(JSON.stringify(DEF)),loaded=false,editId=null,curAct=null,view='overview',period='all',undoFn=null,toastT=0;
@@ -668,19 +669,20 @@ function actInfo(n){
 function renderActivities(){
   const names=allActNames(),set=new Set(names);
   const all=names.filter(n=>!(acts[n]?.parent&&set.has(acts[n].parent)&&acts[n].parent!==n)).map(actInfo);
-  // activities with fewer than MIN_ENTRIES sessions stay off the list unless you gave them a profile or grouped others under them
-  const MIN_ENTRIES=Math.max(1,+settings.minEntries||3);
-  const keep=i=>i.es.length>=MIN_ENTRIES||i.kids.length||Object.keys(i.p).some(k=>k!=='order'&&k!=='parent');
-  const top=showSmall?all:all.filter(keep),hidden=all.filter(i=>!keep(i));
+  // hidden: your own choice (p.vis 'show'/'hide') wins; otherwise activities under the hours cutoff are hidden, unless upcoming or picked for AMCAS
+  const MINH=minHours();
+  const keep=i=>i.p.vis==='show'?true:i.p.vis==='hide'?false:i.h>=MINH||i.status==='upcoming'||i.p.amcas||i.p.mm;
+  const hidden=all.filter(i=>!keep(i)),top=showSmall?all:all.filter(keep);hiddenSet=new Set(hidden.map(i=>i.n));
   const am=top.filter(i=>i.p.amcas).length,mm=top.filter(i=>i.p.mm).length;
   $('#slots').innerHTML=`<span class="slot"><b>${am}</b>of ${SLOTS} AMCAS experiences picked</span><span class="slot"><b>${mm}</b>of ${MM_MAX} most meaningful</span><span class="slot"><b>${top.length}</b>activities</span>`;
   const sec=[['current','Current'],['upcoming','Upcoming'],['past','Past']];
   $('#acts').innerHTML=top.length?sec.map(([k,l])=>{const g=top.filter(i=>i.status===k).sort((a,b)=>(a.p.order??1e9)-(b.p.order??1e9)||b.h-a.h);if(!g.length)return '';
     return `<div class="secth"><h2>${l}</h2><span>${g.length} · ${fmt(sum(g.flatMap(i=>i.es)))} h</span></div><div class="cats" data-sec="${k}">${g.map(actCard).join('')}</div>`}).join(''):`<div class="card" style="margin-top:16px"><p class="empty">${loaded?'No activities yet. They appear as you log hours, or add one with + New activity.':'Loading…'}</p></div>`;
-  if(hidden.length)$('#acts').insertAdjacentHTML('beforeend',`<p class="meta" style="margin-top:22px;text-align:center"><button type="button" class="link" id="smallBtn" style="text-decoration:underline;cursor:pointer;min-height:44px">${showSmall?'Hide':'Show'} ${hidden.length} one-off ${hidden.length===1?'activity':'activities'} with fewer than ${MIN_ENTRIES} entries</button></p>`);
+  if(hidden.length)$('#acts').insertAdjacentHTML('beforeend',`<p class="meta" style="margin-top:22px;text-align:center"><button type="button" class="link" id="smallBtn" style="text-decoration:underline;cursor:pointer;min-height:44px">${showSmall?'Hide':'Show'} ${hidden.length} hidden ${hidden.length===1?'activity':'activities'}</button><br>Hidden: under ${fmt(MINH)} h, or ones you chose to hide. Change the cutoff in Settings.</p>`);
   initSort();selUpdate();
 }
-let sorts=[],selMode=false,showSmall=false;const sel=new Set();
+let sorts=[],selMode=false,showSmall=false,hiddenSet=new Set();
+const minHours=()=>{const v=+settings.minHours;return Number.isFinite(v)&&v>=0?v:10};const sel=new Set();
 function initSort(){sorts.forEach(s=>{try{s.destroy()}catch{}});sorts=[];if(!window.Sortable)return;
   document.querySelectorAll('#acts .cats').forEach(el=>sorts.push(new Sortable(el,{animation:160,delay:180,delayOnTouchOnly:true,disabled:selMode,ghostClass:'dragging',onEnd:ev=>{if(ev.oldIndex!==ev.newIndex)saveOrder()}})))}
 function saveOrder(){const names=[...document.querySelectorAll('#acts .act')].map(c=>c.dataset.act);if(!gh()){openGh();return}
@@ -690,8 +692,14 @@ let delArm=false;
 function selUpdate(){$('#selBar').hidden=!selMode||view!=='activities';$('#selBtn').textContent=selMode?'Done':'Select';
   document.querySelectorAll('#acts .act').forEach(c=>c.classList.toggle('sel',sel.has(c.dataset.act)));document.body.classList.toggle('selecting',selMode);
   const {names,es}=selInfo();$('#selTxt').textContent=sel.size?(delArm?`Delete ${sel.size} ${sel.size===1?'activity':'activities'}, ${es.length} entries (${fmt(sum(es))} h)?`:`${sel.size} selected · ${es.length} entries · ${fmt(sum(es))} h`):'Tap cards to select them';
-  $('#selDel').disabled=!sel.size;$('#selDel').textContent=delArm?'Yes, delete':'Delete'}
+  const allHid=sel.size&&[...sel].every(n=>hiddenSet.has(n));$('#selVis').textContent=allHid?'Show':'Hide';$('#selVis').disabled=!sel.size;$('#selDel').disabled=!sel.size;$('#selDel').textContent=delArm?'Yes, delete':'Delete'}
 function setSel(on){selMode=on;sel.clear();delArm=false;initSort();selUpdate()}
+$('#selVis').onclick=async()=>{if(!sel.size)return;if(!gh()){openGh();return}
+  const names=[...sel],show=names.every(n=>hiddenSet.has(n)),prev=Object.fromEntries(names.map(n=>[n,acts[n]?.vis]));
+  const setVis=map=>commit(d=>{const A={...(d.activities||{})};for(const n of names){const p={...(A[n]||{})};map[n]?p.vis=map[n]:delete p.vis;A[n]=p}d.activities=A;return d},'Change which activities show');
+  setSel(false);
+  try{await setVis(Object.fromEntries(names.map(n=>[n,show?'show':'hide'])));toast(`${show?'Showing':'Hid'} ${names.length} ${names.length===1?'activity':'activities'}`,()=>setVis(prev))}
+  catch{toast('Couldn’t save that.');load()}};
 $('#selBtn').onclick=()=>setSel(!selMode);$('#selCancel').onclick=()=>setSel(false);
 $('#selDel').onclick=async()=>{if(!sel.size)return;if(!delArm){delArm=true;selUpdate();return}
   if(!gh()){openGh();return}
@@ -701,7 +709,7 @@ $('#selDel').onclick=async()=>{if(!sel.size)return;if(!delArm){delArm=true;selUp
     toast(`Deleted ${names.size} ${names.size===1?'activity':'activities'} and ${gone.length} entries`,()=>commit(d=>{const ids=new Set(gone.map(e=>e.id));d.entries=d.entries.filter(e=>!ids.has(e.id)).concat(gone);d.activities={...(d.activities||{}),...prof};return d},'Undo delete activities'))}
   catch{toast('Couldn’t delete them.');load()}};
 function actCard(i){
-  const b=[];if(i.p.mm)b.push('Most meaningful');if(i.p.amcas)b.push('On AMCAS');if(i.lead)b.push(`Leadership ${fmt(i.lead)} h`);if(i.paid)b.push(`Paid ${fmt(i.paid)} h`);if(i.kids.length)b.push(`${i.kids.length} grouped`);
+  const b=[];if(hiddenSet.has(i.n))b.push(i.p.vis==='hide'?'Hidden by you':'Hidden · under '+fmt(minHours())+' h');else if(i.p.vis==='show'&&i.h<minHours())b.push('Always shown');if(i.p.mm)b.push('Most meaningful');if(i.p.amcas)b.push('On AMCAS');if(i.lead)b.push(`Leadership ${fmt(i.lead)} h`);if(i.paid)b.push(`Paid ${fmt(i.paid)} h`);if(i.kids.length)b.push(`${i.kids.length} grouped`);
   const miss=i.p.amcas&&(!i.p.desc||!i.p.cname)?'<p class="meta" style="color:var(--clinical)">Needs description and contact</p>':'';
   return `<button class="cat act" type="button" data-act="${esc(i.n)}" style="--c:${cv(i.cat)}"><div class="ct"><span class="dot"></span><h3>${esc(i.n)}</h3></div>
   <p class="ah">${fmt(i.h)}<small> h · ${i.es.length} entries</small></p><p class="meta">${esc([i.range,i.type||i.sugg].filter(Boolean).join(' · '))}</p>${miss}
@@ -713,7 +721,7 @@ function openAct(n){
   curAct=n||'';const p=acts[n]||{},i=n?actInfo(n):null;
   $('#aTitle').textContent=n?n:'New activity';
   const set=(id,v)=>{$(id).value=v??''};
-  set('#aName',n);set('#aType',p.type||'');set('#aStatus',p.status||'auto');set('#aOrg',p.org);set('#aCity',p.city);set('#aStart',p.start);set('#aEnd',p.end);set('#aWeekly',p.weekly);
+  set('#aName',n);set('#aType',p.type||'');set('#aStatus',p.status||'auto');set('#aVis',p.vis||'');set('#aOrg',p.org);set('#aCity',p.city);set('#aStart',p.start);set('#aEnd',p.end);set('#aWeekly',p.weekly);
   set('#aCName',p.cname);set('#aCTitle',p.ctitle);set('#aCEmail',p.cemail);set('#aDesc',p.desc);set('#aEssay',p.essay);set('#aNarr',p.narrative);set('#aEnjoy',p.enjoy);set('#aNext',p.next);
   $('#aAmcas').checked=!!p.amcas;$('#aMM').checked=!!p.mm;$('#aEssayWrap').hidden=!p.mm;
   if(i&&!p.type&&i.sugg)$('#aType').options[0].textContent='Not chosen (suggested: '+i.sugg+')';else $('#aType').options[0].textContent='Not chosen';
@@ -748,7 +756,7 @@ $('#af').addEventListener('submit',async e=>{e.preventDefault();
   if(!gh()){adlg.close();openGh();return}
   const old=curAct,g=id=>$(id).value.trim();
   if(name!==old&&allActNames().includes(name)&&!confirmMerge(name)){$('#aName').focus();return}
-  const prof={type:g('#aType'),status:$('#aStatus').value,amcas:$('#aAmcas').checked,mm:$('#aMM').checked,org:g('#aOrg'),city:g('#aCity'),start:g('#aStart'),end:g('#aEnd'),weekly:+g('#aWeekly')||0,
+  const prof={type:g('#aType'),status:$('#aStatus').value,...($('#aVis').value?{vis:$('#aVis').value}:{}),amcas:$('#aAmcas').checked,mm:$('#aMM').checked,org:g('#aOrg'),city:g('#aCity'),start:g('#aStart'),end:g('#aEnd'),weekly:+g('#aWeekly')||0,
     cname:g('#aCName'),ctitle:g('#aCTitle'),cemail:g('#aCEmail'),desc:$('#aDesc').value,essay:$('#aEssay').value,narrative:g('#aNarr'),enjoy:+g('#aEnjoy')||0,next:g('#aNext')};
   if(acts[old]?.parent)prof.parent=acts[old].parent;
   for(const k of Object.keys(prof))if(prof[k]===''||prof[k]===0||prof[k]===false)delete prof[k];
@@ -838,7 +846,7 @@ function renderSettings(){
   $('#thR').value=theme.r;$('#thRv').textContent=theme.r+' px';$('#thDeco').checked=theme.deco;$('#thGrain').checked=theme.grain;
   const cs=getComputedStyle(document.documentElement),hex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;return x.fillStyle};
   $('#thCats').innerHTML=THEME.CATS.map(c=>`<div class="catc" style="--c:var(--${c})"><i class="dot"></i><span>${c==='leadership'?'Leadership':cname(c)}</span><input type="color" data-cc="${c}" value="${hex(cs.getPropertyValue('--'+c).trim())}" aria-label="${c} color"></div>`).join('');
-  if(document.activeElement!==$('#sMin'))$('#sMin').value=settings.minEntries||3}
+  if(document.activeElement!==$('#sMin'))$('#sMin').value=minHours()}
 function setTheme(patch){theme=THEME.apply({...theme,...patch});LS.set('plog.theme',theme);themeDirty=true;if(view==='settings')renderSettings();
   clearTimeout(thT);thT=setTimeout(()=>{if(!gh()){themeDirty=false;return}const t=theme;commit(d=>{d.settings={...(d.settings||{}),theme:t};return d},'Update theme').then(()=>{if(t===theme)themeDirty=false}).catch(()=>{themeDirty=false;toast('Couldn’t save the look to GitHub. It’s kept on this device.')})},1200)}
 $('#v-settings').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -850,8 +858,8 @@ $('#thR').addEventListener('input',e=>setTheme({r:+e.target.value}));
 $('#thDeco').addEventListener('change',e=>setTheme({deco:e.target.checked}));$('#thGrain').addEventListener('change',e=>setTheme({grain:e.target.checked}));
 $('#thCats').addEventListener('input',e=>{const c=e.target.dataset.cc;if(c){theme=THEME.apply({...theme,cats:{...theme.cats,[c]:e.target.value}});LS.set('plog.theme',theme)}});
 $('#thCats').addEventListener('change',e=>{const c=e.target.dataset.cc;if(c)setTheme({cats:{...theme.cats,[c]:e.target.value}})});
-$('#sMin').addEventListener('change',e=>{const n=Math.max(1,Math.min(50,Math.round(+e.target.value)||3));e.target.value=n;settings={...settings,minEntries:n};if(!gh())return;
-  commit(d=>{d.settings={...(d.settings||{}),minEntries:n};return d},'Hide activities under '+n+' entries').catch(()=>toast('Couldn’t save that setting.'))});
+$('#sMin').addEventListener('change',e=>{const v=+e.target.value,n=Number.isFinite(v)&&e.target.value!==''?Math.max(0,Math.min(500,v)):10;e.target.value=n;settings={...settings,minHours:n};if(!gh())return;
+  commit(d=>{const s={...(d.settings||{}),minHours:n};delete s.minEntries;d.settings=s;return d},'Hide activities under '+n+' h').catch(()=>toast('Couldn’t save that setting.'))});
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'overview';if(view!=='activities'&&selMode)setSel(false);
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view));render()}
