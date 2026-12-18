@@ -557,7 +557,10 @@ const CATS=[
   {id:'volunteering',name:'Non-medical volunteering',short:'Volunteering'},
   {id:'research',name:'Research'},
   {id:'shadowing',name:'Shadowing'},
-  {id:'hobbies',name:'Hobbies'}];
+  {id:'hobbies',name:'Hobbies'},
+  {id:'leadership',name:'Leadership'}];
+// leadership hours = entries logged as Leadership plus entries in other categories with the Leadership label
+const isLead=e=>!!e.lead||e.cat==='leadership';
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
@@ -608,11 +611,11 @@ function renderOverview(){
   const mh=sum(entries.filter(e=>(e.date||'').startsWith(ym))),yh=sum(entries.filter(e=>(e.date||'').startsWith(yr)));
   $('#heroSub').textContent=loaded?`${fmt(mh)} h so far in ${MONL[+ym.slice(5)-1]} · ${fmt(yh)} h in ${yr} · ${entries.length} entries`:'Hours for your AMCAS application, by category.';
   const T=settings.targets||{};
-  let html=CATS.map(c=>{const es=entries.filter(e=>e.cat===c.id);let extra='';
+  let html=CATS.filter(c=>c.id!=='leadership').map(c=>{const es=entries.filter(e=>e.cat===c.id);let extra='';
     if(c.id==='clinical'){const pa=sum(es.filter(e=>e.paid)),pt=entries.filter(e=>e.patient).length;extra=`Volunteer ${fmt(sum(es)-pa)} h · Paid ${fmt(pa)} h${pt?` · ${pt} patient ${pt===1?'story':'stories'}`:''}`}
     return card(c.id,c.name,cv(c.id),es,+T[c.id]||0,tagsFor(c.id),extra)}).join('');
-  const le=entries.filter(e=>e.lead);
-  html+=card('lead','Leadership','var(--leadership)',le,+T.lead||0,tagsFor('',e=>e.lead),'Counts any entry labelled Leadership, in any category');
+  const le=entries.filter(isLead);
+  html+=card('lead','Leadership','var(--leadership)',le,+T.lead||0,tagsFor('',isLead),'Logged as Leadership, plus entries labelled Leadership in other categories');
   $('#cats').innerHTML=html;
   const rec=sorted().slice(0,7);
   $('#recent').innerHTML=rec.length?rec.map(e=>`<li class="rowwrap">${rowHTML(e)}<button class="rep" type="button" data-rep="${esc(e.id)}" aria-label="Log again today" title="Log again today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg></button></li>`).join(''):`<li><p class="empty">${loaded?'No entries yet. Press + Log hours to add your first.':'Loading…'}</p></li>`;
@@ -622,7 +625,7 @@ function renderOverview(){
   const byc=CATS.map(c=>[c,sum(me.filter(e=>e.cat===c.id))]).filter(x=>x[1]>0),mx=Math.max(1,...byc.map(x=>x[1]));
   $('#month').innerHTML=`<p class="mtotal">${fmt(mh)}<small> h · ${ph?(mh>=ph?'+':'')+fmt(mh-ph)+' h vs '+MON[pm.getMonth()]:'nothing in '+MON[pm.getMonth()]}</small></p>`+
     (byc.length?byc.map(([c,v])=>`<div class="hrow" style="--c:${cv(c.id)}"><span class="lab">${esc(cname(c.id))}</span><span class="track"><i style="width:${v/mx*100}%"></i></span><span class="val">${fmt(v)} h</span></div>`).join(''):`<p class="empty">No hours yet this month.</p>`);
-  let best=null;for(const [id,label,es] of [...CATS.map(c=>[c.id,cname(c.id).toLowerCase(),entries.filter(e=>e.cat===c.id)]),['lead','leadership',le]]){const tg=+T[id]||0,h=sum(es);if(tg&&h<tg){const r=(tg-h)/tg;if(!best||r>best.r)best={label,r,left:tg-h}}}
+  let best=null;for(const [id,label,es] of [...CATS.filter(c=>c.id!=='leadership').map(c=>[c.id,cname(c.id).toLowerCase(),entries.filter(e=>e.cat===c.id)]),['lead','leadership',le]]){const tg=+T[id]||0,h=sum(es);if(tg&&h<tg){const r=(tg-h)/tg;if(!best||r>best.r)best={label,r,left:tg-h}}}
   $('#sticky').textContent=best?`next up: ${fmt(best.left)} more ${best.label} hours ♡`:'all targets met — time to write!';
 }
 function rowHTML(e){
@@ -630,7 +633,7 @@ function rowHTML(e){
   return `<button class="row" type="button" data-id="${esc(e.id)}" style="--c:${cv(e.cat)}"><span class="dot"></span><span class="d">${esc(sdate(e.date))}</span><span class="t"><b>${esc(e.desc||'Untitled')}${pills(e)}</b><small>${esc(sub)}</small></span><span class="h">${fmt(+e.hours||0)} h</span></button>`}
 
 /* ---------- entries ---------- */
-const FLAGF={lead:e=>e.lead,paid:e=>e.paid,vol:e=>!e.paid,patient:e=>e.patient,journal:e=>e.journal,lump:e=>e.from};
+const FLAGF={lead:isLead,paid:e=>e.paid,vol:e=>!e.paid,patient:e=>e.patient,journal:e=>e.journal,lump:e=>e.from};
 function filtered(){
   const q=F.q.trim().toLowerCase(),ff=FLAGF[F.flag];
   return sorted().filter(e=>(!F.cat||e.cat===F.cat)&&(!F.tag||e.tag===F.tag)&&(!ff||ff(e))&&(!F.year||(e.date||'').startsWith(F.year))&&(!q||[e.desc,e.tag,e.notes,e.journal,cname(e.cat)].join(' ').toLowerCase().includes(q)))}
@@ -659,12 +662,12 @@ function actInfo(n){
   const es=entries.filter(e=>names.has(e.tag)),dates=es.map(e=>e.date).filter(Boolean).sort();
   const first=dates[0]||'',last=dates[dates.length-1]||'',h=sum(es);
   const cc={};for(const e of es)cc[e.cat]=(cc[e.cat]||0)+(+e.hours||0);const cat=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0]?.[0]||p.cat||'';
-  const lead=sum(es.filter(e=>e.lead)),paid=sum(es.filter(e=>e.paid)),patient=sum(es.filter(e=>e.patient)),stories=es.filter(e=>e.patient).length;
+  const lead=sum(es.filter(isLead)),paid=sum(es.filter(e=>e.paid)),patient=sum(es.filter(e=>e.patient)),stories=es.filter(e=>e.patient).length;
   const ym=today().slice(0,7);let status=p.status&&p.status!=='auto'?p.status:
     p.end&&p.end<ym?'past':p.start&&p.start>ym?'upcoming':!es.length?'upcoming':(new Date()-pd(last))/864e5<=60?'current':'past';
   const start=p.start||first.slice(0,7),end=p.end||(status==='current'?'':last.slice(0,7));
   const range=start?fym(start)+' – '+(end?fym(end):'present'):status==='upcoming'?'Not started':'';
-  const sugg=cat==='clinical'?(paid>h/2?TYPES[11]:TYPES[1]):cat==='volunteering'?TYPES[2]:cat==='research'?TYPES[16]:cat==='shadowing'?TYPES[13]:cat==='hobbies'?TYPES[5]:'';
+  const sugg=cat==='clinical'?(paid>h/2?TYPES[11]:TYPES[1]):cat==='volunteering'?TYPES[2]:cat==='research'?TYPES[16]:cat==='shadowing'?TYPES[13]:cat==='hobbies'?TYPES[5]:cat==='leadership'?TYPES[8]:'';
   return {n,p,kids,es,h,first,last,cat,lead,paid,patient,stories,status,range,type:p.type||'',sugg}}
 function renderActivities(){
   const names=allActNames(),set=new Set(names);
@@ -805,7 +808,7 @@ function renderStats(){
   $('#byyear').innerHTML=yy.length?yy.map(([y,t,by])=>`<div class="hrow" style="grid-template-columns:3.2em minmax(0,1fr) 4.6em"><span class="lab">${y}</span><span class="track" style="height:22px;border-radius:8px;background:transparent">${by.filter(x=>x[1]).map(([c,v])=>`<i style="--c:${cv(c)};width:${v/ym*100}%" title="${esc(cname(c))}: ${fmt(v)} h"></i>`).join('')}</span><span class="val">${fmt(t)} h</span></div>`).join('')+'<p class="meta">Each bar is split by category, same colours as above.</p>':'<p class="empty">No data yet.</p>';
   const tg=(()=>{const m={};for(const e of es)if(e.tag){const k2=e.cat+'|'+e.tag;m[k2]=(m[k2]||0)+(+e.hours||0)}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12)})(),tm=Math.max(1,...tg.map(x=>x[1]));
   $('#bytag').innerHTML=tg.length?tg.map(([k2,v])=>{const i=k2.indexOf('|');return hr(cv(k2.slice(0,i)),k2.slice(i+1),v,tm)}).join(''):'<p class="empty">No hours in this period.</p>';
-  const cl=es.filter(e=>e.cat==='clinical'),L=[['var(--clinical)','Clinical, volunteer',sum(cl.filter(e=>!e.paid))],['var(--clinical)','Clinical, paid',sum(cl.filter(e=>e.paid))],['var(--leadership)','Leadership (any category)',sum(es.filter(e=>e.lead))],['var(--volunteering)','Paid, all categories',sum(es.filter(e=>e.paid))]],lm=Math.max(1,...L.map(x=>x[2]));
+  const cl=es.filter(e=>e.cat==='clinical'),L=[['var(--clinical)','Clinical, volunteer',sum(cl.filter(e=>!e.paid))],['var(--clinical)','Clinical, paid',sum(cl.filter(e=>e.paid))],['var(--leadership)','Leadership (logged + labelled)',sum(es.filter(isLead))],['var(--volunteering)','Paid, all categories',sum(es.filter(e=>e.paid))]],lm=Math.max(1,...L.map(x=>x[2]));
   $('#bylabel').innerHTML=L.map(([c,l,v])=>hr(c,l,v,lm)).join('')+`<p class="meta">${es.filter(e=>e.patient).length} patient stories in this period. Labels overlap categories, so these don’t add up to the total.</p>`;
   let start,end;if(period==='all'){end=new Date();start=new Date(end);start.setDate(start.getDate()-364)}else{start=new Date(+period,0,1);end=new Date(+period,11,31)}
   $('#heatTitle').textContent=period==='all'?'Activity, last 12 months':'Activity, '+period;
@@ -917,6 +920,10 @@ $('#tUndo').onclick=async()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true
 /* ---------- bulk add ---------- */
 const bdlg=$('#bdlg'),skip=new Set();
 $('#bCat').insertAdjacentHTML('beforeend',catRadios('bcat'));
+// when the category itself is Leadership, the Leadership label is redundant
+function leadTog(){$('#fl-lead').closest('label').hidden=document.querySelector('#fCat input:checked')?.value==='leadership';$('#bl-lead').closest('label').hidden=document.querySelector('#bCat input:checked')?.value==='leadership'}
+$('#fCat').addEventListener('change',leadTog);$('#bCat').addEventListener('change',leadTog);
+new MutationObserver(leadTog).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 $('#bDays').insertAdjacentHTML('beforeend',[1,2,3,4,5,6,0].map(d=>`<label class="tog"><input type="checkbox" id="bd-${d}" value="${d}"><span>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]}</span></label>`).join(''));
 const bMode=()=>$('#bm-lump').checked?'lump':'rec';
 function bDates(){const a=$('#bFrom').value,b=$('#bTo').value;if(!a||!b||a>b)return [];
@@ -1012,9 +1019,9 @@ $('#impFile').addEventListener('change',async e=>{const f=e.target.files[0];e.ta
 
 /* ---------- targets ---------- */
 const tdlg=$('#tdlg');
-$('#targetsBtn').onclick=()=>{$('#tRows').innerHTML=[...CATS.map(c=>[c.id,c.name,cv(c.id)]),['lead','Leadership (labelled entries)','var(--leadership)']].map(([id,n,c])=>`<label class="tg" style="--c:${c}"><span><i class="dot"></i>${esc(n)}</span><input type="number" min="0" step="10" id="tg-${id}" value="${+settings.targets?.[id]||0}" aria-label="${esc(n)} target hours"></label>`).join('');$('#tDate').value=settings.goalDate||DEF.goalDate;tdlg.showModal()};
+$('#targetsBtn').onclick=()=>{$('#tRows').innerHTML=[...CATS.filter(c=>c.id!=='leadership').map(c=>[c.id,c.name,cv(c.id)]),['lead','Leadership (logged + labelled)','var(--leadership)']].map(([id,n,c])=>`<label class="tg" style="--c:${c}"><span><i class="dot"></i>${esc(n)}</span><input type="number" min="0" step="10" id="tg-${id}" value="${+settings.targets?.[id]||0}" aria-label="${esc(n)} target hours"></label>`).join('');$('#tDate').value=settings.goalDate||DEF.goalDate;tdlg.showModal()};
 $('#tClose').onclick=()=>tdlg.close();
-$('#tf').addEventListener('submit',async e=>{e.preventDefault();const next={targets:Object.fromEntries([...CATS.map(c=>c.id),'lead'].map(id=>[id,Math.max(0,+$('#tg-'+id).value||0)])),goalDate:$('#tDate').value||DEF.goalDate};
+$('#tf').addEventListener('submit',async e=>{e.preventDefault();const next={targets:Object.fromEntries([...CATS.filter(c=>c.id!=='leadership').map(c=>c.id),'lead'].map(id=>[id,Math.max(0,+$('#tg-'+id).value||0)])),goalDate:$('#tDate').value||DEF.goalDate};
   tdlg.close();if(!gh()){openGh();return}try{await commit(d=>{d.settings={...(d.settings||{}),targets:next.targets,goalDate:next.goalDate};return d},'Update targets');toast('Targets saved')}catch{toast('Couldn’t save targets.');load()}});
 
 /* ---------- events ---------- */
@@ -1028,7 +1035,7 @@ $('#jSearch').addEventListener('input',renderPick);$('#jClose').onclick=()=>jdlg
 $('#jPick').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const x=entries.find(y=>y.id===b.dataset.pick);jdlg.close();if(x)openDlg({...x,openJ:true},x.id)});
 const cdlg=$('#cdlg');let cdCat='',cdSort='date';
 function openCat(id){cdCat=id;cdSort='date';renderCat();cdlg.showModal()}
-function renderCat(){const lead=cdCat==='lead',es=entries.filter(e=>lead?e.lead:e.cat===cdCat),nm=lead?'Leadership':CAT[cdCat]?.name||cdCat;
+function renderCat(){const lead=cdCat==='lead',es=entries.filter(e=>lead?isLead(e):e.cat===cdCat),nm=lead?'Leadership':CAT[cdCat]?.name||cdCat;
   $('#cdlg').style.setProperty('--c',lead?'var(--leadership)':cv(cdCat));$('#cTitle').innerHTML=`<span class="dot" style="display:inline-block;margin-right:10px;vertical-align:middle"></span>${esc(nm)}`;
   const t=today(),ym=t.slice(0,7),yr=t.slice(0,4);
   $('#cStats').innerHTML=[[fmt(sum(es))+' h','total'],[fmt(sum(es.filter(e=>(e.date||'').startsWith(ym))))+' h','this month'],[fmt(sum(es.filter(e=>(e.date||'').startsWith(yr))))+' h','in '+yr],[es.length,'entries']].map(([v,l])=>`<span class="slot"><b>${v}</b>${l}</span>`).join('');
@@ -1039,8 +1046,8 @@ function renderCat(){const lead=cdCat==='lead',es=entries.filter(e=>lead?e.lead:
 $('#cClose').onclick=()=>cdlg.close();
 $('#cSort').addEventListener('click',e=>{const b=e.target.closest('[data-cs]');if(b){cdSort=b.dataset.cs;renderCat()}});
 $('#cList').addEventListener('click',e=>{const o=e.target.closest('[data-id]');if(!o)return;const x=entries.find(y=>y.id===o.dataset.id);if(x){cdlg.close();openDlg(x,x.id)}});
-$('#cLog').onclick=()=>{cdlg.close();cdCat==='lead'?openDlg({lead:true}):openDlg({cat:cdCat})};
-$('#cBulk').onclick=()=>{cdlg.close();openBulk(cdCat==='lead'?{}:{cat:cdCat})};
+$('#cLog').onclick=()=>{cdlg.close();openDlg({cat:cdCat==='lead'?'leadership':cdCat})};
+$('#cBulk').onclick=()=>{cdlg.close();openBulk({cat:cdCat==='lead'?'leadership':cdCat})};
 $('#cMore').onclick=()=>{cdlg.close();Object.assign(F,{q:'',tag:'',year:'',cat:cdCat==='lead'?'':cdCat,flag:cdCat==='lead'?'lead':''});location.hash='entries';renderEntries()};
 $('#jNew').onclick=()=>{jdlg.close();openDlg({openJ:true})};
 document.addEventListener('click',e=>{
@@ -1048,7 +1055,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#smallBtn')){showSmall=!showSmall;renderActivities();return}
   const bk=e.target.closest('[data-bulk]');if(bk){openBulk({});return}
   const ac=e.target.closest('[data-act]');if(ac){if(selMode){const n=ac.dataset.act;sel.has(n)?sel.delete(n):sel.add(n);delArm=false;selUpdate()}else openAct(ac.dataset.act);return}
-  const a=e.target.closest('[data-add]');if(a){a.dataset.add==='lead'?openDlg({lead:true}):openDlg({cat:a.dataset.add});return}
+  const a=e.target.closest('[data-add]');if(a){openDlg({cat:a.dataset.add==='lead'?'leadership':a.dataset.add});return}
   const r=e.target.closest('[data-rep]');if(r){const x=entries.find(y=>y.id===r.dataset.rep);if(x)openDlg({cat:x.cat,tag:x.tag,desc:x.desc,hours:x.from?'':x.hours,lead:x.lead,paid:x.paid});return}
   const co=e.target.closest('[data-catopen]');if(co){openCat(co.dataset.catopen);return}
   const t=e.target.closest('[data-tag]');if(t){Object.assign(F,{q:'',cat:'',flag:'',year:'',tag:t.dataset.tag});location.hash='entries';return}
