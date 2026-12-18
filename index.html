@@ -268,6 +268,12 @@ input[type=range]{width:100%;accent-color:var(--btn)}
 .more:hover span{transform:translateX(3px)}.more span{transition:transform .15s}
 #cdlg{width:min(640px,calc(100% - 24px))}
 #cdlg .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.rng{border:1px solid var(--line);border-radius:16px;padding:12px 16px;background:var(--card2)}
+.rng>summary{cursor:pointer;font-weight:700;min-height:28px}
+#aRanges{display:grid;gap:12px;margin-top:10px}
+.ropt{display:grid;gap:6px;background:var(--card);border-radius:12px;padding:12px 14px}
+.rh{display:flex;align-items:center;justify-content:space-between;gap:8px}.rh .ghost{min-height:36px;padding:6px 14px}
+.rlist{margin:0;padding-left:22px;display:grid;gap:4px}.rlist li{display:grid}
 .btnrow .ghost{font-size:14px;padding:8px 12px;min-height:40px}
 </style>
 <script>
@@ -505,6 +511,7 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
     <label class="f">End (blank if ongoing)<input type="month" id="aEnd"></label>
     <label class="f">Expected h/week from now<input type="number" id="aWeekly" min="0" step="0.5" inputmode="decimal"></label>
   </div>
+  <details class="rng" id="aRangesBox"><summary>AMCAS date ranges</summary><div id="aRanges"></div></details>
   <p class="sub">Contact (someone who can verify it)</p>
   <div class="r3">
     <label class="f">Name<input id="aCName" autocomplete="off"></label>
@@ -720,6 +727,24 @@ function actCard(i){
 const adlg=$('#adlg');
 $('#aType').innerHTML='<option value="">Not chosen</option>'+TYPES.map(t=>`<option>${esc(t)}</option>`).join('');
 function counter(inp,out,max){const n=inp.value.length;out.textContent=`${n} / ${max} characters`;out.classList.toggle('over',n>max)}
+// group an activity's entries into stretches (a gap of more than 6 weeks starts a new one), then merge the closest stretches until at most 4 remain, AMCAS's limit for a repeated experience
+function seasons(es){const sp=es.filter(e=>e.date).map(e=>({s:e.from||e.date,e:e.date,h:+e.hours||0})).sort((a,b)=>a.s.localeCompare(b.s));const out=[];
+  for(const x of sp){const l=out[out.length-1];if(l&&(pd(x.s)-pd(l.e))/864e5<=42){if(x.e>l.e)l.e=x.e;l.h+=x.h;l.n++}else out.push({...x,n:1})}return out}
+function mergeTo(ss,k){ss=ss.map(x=>({...x}));while(ss.length>k){let bi=0,bg=Infinity;for(let i=0;i<ss.length-1;i++){const g=pd(ss[i+1].s)-pd(ss[i].e);if(g<bg){bg=g;bi=i}}
+  const a=ss[bi],b=ss[bi+1];ss.splice(bi,2,{s:a.s,e:b.e>a.e?b.e:a.e,h:a.h+b.h,n:a.n+b.n,merged:(a.merged||1)+(b.merged||1)})}return ss}
+const amm=s=>s.slice(5,7)+'/'+s.slice(0,4),rtxt=(r,ongoing)=>`${amm(r.s)} – ${ongoing?'present':amm(r.e)} · ${fmt(r.h)} h`;
+function renderRanges(i){if(!i||!i.es.length){$('#aRangesBox').hidden=true;return}$('#aRangesBox').hidden=false;
+  const ss=seasons(i.es),four=mergeTo(ss,4),on=i.status==='current';
+  const list=(rs,last)=>`<ol class="rlist">${rs.map((r,j)=>`<li><b>${esc(rtxt(r,last&&j===rs.length-1&&on))}</b>${r.merged>1?`<span class="meta" style="margin:0">combines ${r.merged} stretches</span>`:''}</li>`).join('')}</ol>`;
+  const one={s:ss[0].s,e:ss[ss.length-1].e,h:sum(i.es)};
+  $('#aRanges').innerHTML=`<p class="help" style="margin:0">From your ${i.es.length} entries: ${ss.length} separate ${ss.length===1?'stretch':'stretches'} of activity (a gap of 6+ weeks starts a new one).</p>
+   <div class="ropt"><div class="rh"><b>${ss.length>4?'Option A: 4 ranges':'Date ranges'}</b><button type="button" class="ghost" data-copy="four">Copy</button></div>${list(four,true)}
+   ${ss.length>4?'<p class="help" style="margin:0">AMCAS allows 4 ranges, so the closest stretches are combined. Each range’s hours are only what you logged in it.</p>':''}</div>
+   ${ss.length>1?`<div class="ropt"><div class="rh"><b>${ss.length>4?'Option B':'Or'}: one continuous range</b><button type="button" class="ghost" data-copy="one">Copy</button></div>${list([one],true)}<p class="help" style="margin:0">Simplest. Say it’s seasonal in the description so the hours make sense.</p></div>`:''}
+   ${ss.length>4?`<details><summary class="meta" style="cursor:pointer">See all ${ss.length} stretches</summary>${list(ss,false)}</details>`:''}
+   ${on?'<p class="help" style="margin:0">Marked Current, so the last range runs to present. On AMCAS, add anticipated hours only if the application asks for them.</p>':''}`;
+  $('#aRanges').dataset.four=four.map((r,j)=>rtxt(r,on&&j===four.length-1)).join('\n');$('#aRanges').dataset.one=rtxt(one,on)}
+$('#aRanges').addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText($('#aRanges').dataset[b.dataset.copy]);b.textContent='Copied'}catch{b.textContent='Couldn’t copy'}setTimeout(()=>{b.textContent='Copy'},1500)});
 function openAct(n){
   curAct=n||'';const p=acts[n]||{},i=n?actInfo(n):null;
   $('#aTitle').textContent=n?n:'New activity';
@@ -737,6 +762,7 @@ function openAct(n){
     $('#aQuick').innerHTML=i.es.length?`<button type="button" class="ghost" data-q="log">Log hours</button><button type="button" class="ghost" data-q="bulk">Bulk add</button><button type="button" class="ghost" data-q="see">See entries</button><button type="button" class="ghost" data-q="paid1">Mark all paid</button><button type="button" class="ghost" data-q="paid0">Mark all volunteer</button><button type="button" class="ghost" data-q="lead1">Mark all leadership</button><button type="button" class="ghost" data-q="lead0">Clear leadership</button>`:`<button type="button" class="ghost" data-q="log">Log hours</button><button type="button" class="ghost" data-q="bulk">Bulk add</button>`;
     $('#aSum').hidden=false}
   else{$('#aSum').hidden=true;$('#aQuick').innerHTML=''}
+  renderRanges(i);$('#aRangesBox').open=false;
   $('#aDel').hidden=!(n&&acts[n]);
   const others=allActNames().filter(k=>k!==n&&!kidsOf(k).length);
   $('#aKids').innerHTML=others.length?others.map(k=>`<label class="tog"><input type="checkbox" value="${esc(k)}"${acts[k]?.parent===n&&n?' checked':''}><span>${esc(k)}</span></label>`).join(''):'<p class="help">No other activities yet.</p>';
