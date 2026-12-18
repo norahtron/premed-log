@@ -20,9 +20,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:96px}
-body{margin:0;color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+body{margin:0;color:var(--ink);font:16px/1.55 var(--font,"Schibsted Grotesk",system-ui,sans-serif);overflow-x:clip;min-height:100vh;
 background:radial-gradient(1100px 760px at 12% -5%,var(--glow),transparent 62%),radial-gradient(900px 700px at 95% 95%,var(--bg2),transparent 66%),var(--bg);background-attachment:fixed}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;z-index:0;
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:var(--grain,.22);z-index:0;
 background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 h1,h2,h3,h4,h5{line-height:1.08;margin:0;font-weight:800;letter-spacing:-.02em}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -247,8 +247,47 @@ details[open]{padding-bottom:14px}
 #selBar[hidden]{display:none}
 .danger-btn{background:var(--clinical);color:#fff}
 .danger-btn:disabled{opacity:.5;cursor:default}
+.nodeco .deco{display:none}
+.tabs a.gear{padding:10px 12px}.tabs a.gear svg{width:19px;height:19px}
+.setgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media(max-width:860px){.setgrid{grid-template-columns:1fr}}
+.setgrid h2{font-size:20px;margin-bottom:4px}
+.srow{display:grid;gap:8px;margin-top:18px}.srow>.lab{font-weight:700;font-size:14px}.srow .help{margin:0}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.sw{display:grid;gap:6px;justify-items:center;padding:10px 6px 8px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:13px;min-height:44px}
+.sw[aria-pressed=true]{border-color:var(--btn)}
+.sw i{display:block;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.catc{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.catc:last-child{border:0}
+.catc span{flex:1;font-weight:600}.catc input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:2px;cursor:pointer}
+.catc .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+input[type=range]{width:100%;accent-color:var(--btn)}
 .btnrow .ghost{font-size:14px;padding:8px 12px;min-height:40px}
 </style>
+<script>
+window.THEME={
+ K:['bg','bg2','glow','card','card2','ink','mut','line','btn'],
+ PAL:{
+  sand:{n:'Sand',l:['#e7d8c0','#d5b88f','#f6eedf','#fbf6ee','#f2e8d9','#2b1f16','#7b6956','#e4d6c1','#36261b'],d:['#1b1511','#2c2018','#2a2019','#28201a','#332820','#f2e8da','#ab9a86','#41352b','#f2e8da']},
+  sage:{n:'Sage',l:['#dbe2d0','#b3c49e','#f1f4ea','#f8faf3','#e8eedf','#1f2a1c','#63725a','#d3dcc6','#26331f'],d:['#131912','#1e2a1b','#1c241a','#1f281d','#283326','#e6eedc','#9aab8f','#35422f','#e6eedc']},
+  ocean:{n:'Ocean',l:['#d4e0e7','#a3bfcd','#eef4f7','#f7fafc','#e5eef3','#15232b','#5a6f7b','#cddce4','#1b2e38'],d:['#0f161a','#1a2933','#162128','#19242b','#212f38','#e3edf2','#93a8b3','#2e3e48','#e3edf2']},
+  blush:{n:'Blush',l:['#ecd8d2','#d9aea2','#f8eeea','#fcf6f3','#f4e5df','#2e1c19','#80645e','#e8d2cb','#3a221d'],d:['#1a1211','#2d1d1b','#281a18','#2a1e1c','#352624','#f3e4e0','#b2988f','#44322e','#f3e4e0']},
+  lilac:{n:'Lilac',l:['#e0dbe9','#bfb2d4','#f3f0f8','#faf8fc','#ece7f3','#241d30','#6c6380','#dbd4e6','#2c2340'],d:['#15121b','#241e30','#1f1a28','#221d2b','#2c2636','#ebe5f4','#a59cb6','#3b3349','#ebe5f4']},
+  slate:{n:'Slate',l:['#e2e1de','#c2c0ba','#f4f3f1','#fbfbfa','#eeedea','#1f1f1d','#6c6b66','#dcdbd7','#262624'],d:['#131313','#222221','#1b1b1a','#1f1f1e','#292928','#ededeb','#a09f9a','#3a3a38','#ededeb']}},
+ FONTS:{grotesk:['Schibsted Grotesk','Clean grotesk (default)'],dm:['DM Sans','Soft sans','DM+Sans:wght@400;500;600;700;800'],nunito:['Nunito','Rounded','Nunito:wght@400;600;700;800'],atkinson:['Atkinson Hyperlegible','Extra readable','Atkinson+Hyperlegible:wght@400;700'],fraunces:['Fraunces','Bookish serif','Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800'],plex:['IBM Plex Mono','Typewriter mono','IBM+Plex+Mono:wght@400;500;600;700']},
+ CATS:['clinical','volunteering','leadership','research','shadowing','hobbies'],
+ DEF:{mode:'system',pal:'sand',font:'grotesk',r:22,deco:true,grain:true,cats:{}},
+ apply(t){t={...this.DEF,...(t||{})};t.cats={...(t.cats||{})};const R=document.documentElement,s=R.style;
+  if(t.mode==='light'||t.mode==='dark')R.dataset.theme=t.mode;else R.removeAttribute('data-theme');
+  const p=this.PAL[t.pal]||this.PAL.sand;this.K.forEach((k,i)=>s.setProperty('--'+k,`light-dark(${p.l[i]},${p.d[i]})`));s.setProperty('--btnink',`light-dark(${p.l[3]},${p.d[0]})`);
+  const f=this.FONTS[t.font]||this.FONTS.grotesk;
+  if(f[2]&&!document.getElementById('font-'+t.font)){const l=document.createElement('link');l.rel='stylesheet';l.id='font-'+t.font;l.href='https://fonts.googleapis.com/css2?family='+f[2]+'&display=swap';document.head.appendChild(l)}
+  s.setProperty('--font',`"${f[0]}",system-ui,${t.font==='plex'?'monospace':'sans-serif'}`);
+  s.setProperty('--r',Math.max(4,Math.min(32,+t.r||22))+'px');s.setProperty('--grain',t.grain?'.22':'0');R.classList.toggle('nodeco',!t.deco);
+  for(const c of this.CATS)t.cats[c]?s.setProperty('--'+c,t.cats[c]):s.removeProperty('--'+c);
+  this.cur=t;return t}};
+try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e){THEME.apply()}
+</script>
 </head>
 <body>
 <div class="deco book" aria-hidden="true"></div>
@@ -263,6 +302,7 @@ details[open]{padding-bottom:14px}
     <a href="#activities">Activities</a>
     <a href="#stats">Stats</a>
     <a href="#journal">Journal</a>
+    <a href="#settings" class="gear" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </div>
   <button class="sync" id="syncBtn" type="button" title="Data sync"><i></i><span id="syncTxt">Connect</span></button>
   <button class="pri" id="newBtn" type="button">+ Log hours</button>
@@ -323,6 +363,27 @@ details[open]{padding-bottom:14px}
     <section class="card"><div class="hd"><h2>Labels</h2></div><div id="bylabel"></div></section>
   </div>
   <section class="card" style="margin-top:16px"><div class="hd"><h2 id="heatTitle">Activity</h2></div><div class="scroll"><div id="heat"></div></div></section>
+</section>
+
+<section class="view" id="v-settings" hidden>
+  <header class="hero"><div><h1>Settings</h1><p>Make the log look how you like. Your choices save to your data repo, so every device you use gets the same look.</p></div>
+  <div class="acts"><button class="ghost" id="thReset" type="button">Reset to default look</button></div></header>
+  <div class="setgrid">
+    <div class="card"><h2>Appearance</h2>
+      <div class="srow"><span class="lab" id="lMode">Light or dark</span><div class="seg" id="thMode" role="group" aria-labelledby="lMode"></div></div>
+      <div class="srow"><span class="lab" id="lPal">Palette</span><div class="swatches" id="thPal" role="group" aria-labelledby="lPal"></div></div>
+      <div class="srow"><label class="lab" for="thFont">Font</label><select id="thFont"></select></div>
+      <div class="srow"><label class="lab" for="thR">Card corners <span id="thRv" class="meta" style="font-weight:500"></span></label><input type="range" id="thR" min="4" max="32" step="1"></div>
+      <div class="srow"><span class="lab">Extras</span><div class="seg"><label class="tog"><input type="checkbox" id="thDeco"><span>Desk decorations</span></label><label class="tog"><input type="checkbox" id="thGrain"><span>Paper grain</span></label></div><p class="help">Decorations (sticky note, paper clip, notebook) only show on wide screens.</p></div>
+    </div>
+    <div class="card"><h2>Category colors</h2><p class="help" style="margin:0 0 6px">Used for dots, bars and charts everywhere.</p><div id="thCats"></div>
+      <div class="btnrow" style="margin-top:12px"><button class="ghost" id="thCatReset" type="button">Reset colors</button></div></div>
+    <div class="card"><h2>Activities tab</h2>
+      <div class="srow"><label class="lab" for="sMin">Hide activities with fewer than this many entries</label><input type="number" id="sMin" min="1" max="50" step="1" inputmode="numeric" style="max-width:120px"><p class="help">They stay one click away under “Show one-off activities”, and their hours still count everywhere.</p></div></div>
+    <div class="card"><h2>Goals and data</h2>
+      <div class="srow"><div class="seg"><button class="ghost" type="button" data-go="targetsBtn">Edit targets and goal date</button><button class="ghost" type="button" data-go="bkBtn">Download backup</button><button class="ghost" type="button" data-go="syncBtn">Data connection</button></div>
+      <p class="help">Your data lives in your private GitHub repo. A backup file is a good idea before big changes.</p></div></div>
+  </div>
 </section>
 
 <section class="view" id="v-journal" hidden>
@@ -481,8 +542,8 @@ const CATS=[
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const FLAGS=[{id:'lead',name:'Leadership'},{id:'paid',name:'Paid'},{id:'patient',name:'Patient story'}];
 const TYPES=['Artistic Endeavors','Community Service/Volunteer – Medical/Clinical','Community Service/Volunteer – Not Medical/Clinical','Conferences Attended','Extracurricular Activities','Hobbies','Honors/Awards/Recognitions','Intercollegiate Athletics','Leadership – Not Listed Elsewhere','Military Service','Other','Paid Employment – Medical/Clinical','Paid Employment – Not Medical/Clinical','Physician Shadowing/Clinical Observation','Presentations/Posters','Publications','Research/Lab','Social Justice/Advocacy','Teaching/Tutoring/Teaching Assistant'];
-const MIN_ENTRIES=3,DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
-const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01'};
+const DESC_MAX=700,ESSAY_MAX=1325,SLOTS=15,MM_MAX=3;
+const DEF={targets:{clinical:1000,volunteering:200,research:1000,shadowing:80,hobbies:0,lead:150},goalDate:'2027-06-01',minEntries:3};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 let entries=[],acts={},settings=JSON.parse(JSON.stringify(DEF)),loaded=false,editId=null,curAct=null,view='overview',period='all',undoFn=null,toastT=0;
@@ -589,6 +650,7 @@ function renderActivities(){
   const names=allActNames(),set=new Set(names);
   const all=names.filter(n=>!(acts[n]?.parent&&set.has(acts[n].parent)&&acts[n].parent!==n)).map(actInfo);
   // activities with fewer than MIN_ENTRIES sessions stay off the list unless you gave them a profile or grouped others under them
+  const MIN_ENTRIES=Math.max(1,+settings.minEntries||3);
   const keep=i=>i.es.length>=MIN_ENTRIES||i.kids.length||Object.keys(i.p).some(k=>k!=='order'&&k!=='parent');
   const top=showSmall?all:all.filter(keep),hidden=all.filter(i=>!keep(i));
   const am=top.filter(i=>i.p.amcas).length,mm=top.filter(i=>i.p.mm).length;
@@ -746,8 +808,31 @@ function renderJournal(){
 }
 
 /* ---------- render / routing ---------- */
-const VIEWS=['overview','entries','activities','stats','journal'];
-function render(){({overview:renderOverview,entries:renderEntries,activities:renderActivities,stats:renderStats,journal:renderJournal})[view]()}
+const VIEWS=['overview','entries','activities','stats','journal','settings'];
+function render(){({overview:renderOverview,entries:renderEntries,activities:renderActivities,stats:renderStats,journal:renderJournal,settings:renderSettings})[view]()}
+let theme=THEME.cur,themeDirty=false,thT=0;
+const MODES=[['system','Match device'],['light','Light'],['dark','Dark']];
+function renderSettings(){
+  $('#thMode').innerHTML=MODES.map(([k,l])=>`<button type="button" class="ghost" data-mode="${k}" aria-pressed="${theme.mode===k}"${theme.mode===k?' style="background:var(--btn);color:var(--btnink);border-color:var(--btn)"':''}>${l}</button>`).join('');
+  $('#thPal').innerHTML=Object.entries(THEME.PAL).map(([k,p])=>`<button type="button" class="sw" data-pal="${k}" aria-pressed="${theme.pal===k}"><i style="background:linear-gradient(135deg,${p.l[0]} 0 50%,${p.d[0]} 50%);outline:5px solid ${p.l[3]};outline-offset:-9px"></i>${p.n}</button>`).join('');
+  $('#thFont').innerHTML=Object.entries(THEME.FONTS).map(([k,f])=>`<option value="${k}"${theme.font===k?' selected':''}>${esc(f[0])}: ${esc(f[1])}</option>`).join('');
+  $('#thR').value=theme.r;$('#thRv').textContent=theme.r+' px';$('#thDeco').checked=theme.deco;$('#thGrain').checked=theme.grain;
+  const cs=getComputedStyle(document.documentElement),hex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;return x.fillStyle};
+  $('#thCats').innerHTML=THEME.CATS.map(c=>`<div class="catc" style="--c:var(--${c})"><i class="dot"></i><span>${c==='leadership'?'Leadership':cname(c)}</span><input type="color" data-cc="${c}" value="${hex(cs.getPropertyValue('--'+c).trim())}" aria-label="${c} color"></div>`).join('');
+  if(document.activeElement!==$('#sMin'))$('#sMin').value=settings.minEntries||3}
+function setTheme(patch){theme=THEME.apply({...theme,...patch});LS.set('plog.theme',theme);themeDirty=true;if(view==='settings')renderSettings();
+  clearTimeout(thT);thT=setTimeout(()=>{if(!gh()){themeDirty=false;return}const t=theme;commit(d=>{d.settings={...(d.settings||{}),theme:t};return d},'Update theme').then(()=>{if(t===theme)themeDirty=false}).catch(()=>{themeDirty=false;toast('Couldn’t save the look to GitHub. It’s kept on this device.')})},1200)}
+$('#v-settings').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode)setTheme({mode:b.dataset.mode});else if(b.dataset.pal)setTheme({pal:b.dataset.pal});
+  else if(b.dataset.go)$('#'+b.dataset.go).click();else if(b.id==='thCatReset')setTheme({cats:{}});
+  else if(b.id==='thReset'){const old=theme;setTheme({...THEME.DEF,cats:{}});toast('Back to the default look',()=>setTheme(old))}});
+$('#thFont').addEventListener('change',e=>setTheme({font:e.target.value}));
+$('#thR').addEventListener('input',e=>setTheme({r:+e.target.value}));
+$('#thDeco').addEventListener('change',e=>setTheme({deco:e.target.checked}));$('#thGrain').addEventListener('change',e=>setTheme({grain:e.target.checked}));
+$('#thCats').addEventListener('input',e=>{const c=e.target.dataset.cc;if(c){theme=THEME.apply({...theme,cats:{...theme.cats,[c]:e.target.value}});LS.set('plog.theme',theme)}});
+$('#thCats').addEventListener('change',e=>{const c=e.target.dataset.cc;if(c)setTheme({cats:{...theme.cats,[c]:e.target.value}})});
+$('#sMin').addEventListener('change',e=>{const n=Math.max(1,Math.min(50,Math.round(+e.target.value)||3));e.target.value=n;settings={...settings,minEntries:n};if(!gh())return;
+  commit(d=>{d.settings={...(d.settings||{}),minEntries:n};return d},'Hide activities under '+n+' entries').catch(()=>toast('Couldn’t save that setting.'))});
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'overview';if(view!=='activities'&&selMode)setSel(false);
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view));render()}
@@ -856,7 +941,7 @@ async function pull(){
   if(!txt&&j.encoding==='none'){const r2=await api({headers:{Accept:'application/vnd.github.raw+json'}});if(!r2.ok)throw r2;txt=await r2.text()}
   const d=JSON.parse(txt||'{}');return {entries:Array.isArray(d.entries)?d.entries:[],settings:d.settings||null,activities:d.activities&&typeof d.activities==='object'?d.activities:{}}}
 function normSettings(s){s=s||{};const t={...(s.targets||{})};if(t.lead==null&&t.leadership!=null)t.lead=t.leadership;delete t.leadership;return {...DEF,...s,targets:{...DEF.targets,...t}}}
-function apply(d){entries=d.entries;acts=d.activities||{};settings=normSettings(d.settings);LS.set('plog.cache',{entries,settings,activities:acts});render()}
+function apply(d){entries=d.entries;acts=d.activities||{};settings=normSettings(d.settings);if(settings.theme&&!themeDirty){theme=THEME.apply(settings.theme);LS.set('plog.theme',theme)}LS.set('plog.cache',{entries,settings,activities:acts});render()}
 async function pushData(d,msg){const r=await api({method:'PUT',body:JSON.stringify({message:msg,content:b64e(JSON.stringify({version:2,settings:d.settings,activities:d.activities||{},entries:d.entries},null,1)),...(sha?{sha}:{})})});if(!r.ok)throw r;sha=(await r.json()).content.sha}
 function commit(mut,msg){
   // apply locally at once, then write to GitHub one change at a time
@@ -891,7 +976,7 @@ const tdlg=$('#tdlg');
 $('#targetsBtn').onclick=()=>{$('#tRows').innerHTML=[...CATS.map(c=>[c.id,c.name,cv(c.id)]),['lead','Leadership (labelled entries)','var(--leadership)']].map(([id,n,c])=>`<label class="tg" style="--c:${c}"><span><i class="dot"></i>${esc(n)}</span><input type="number" min="0" step="10" id="tg-${id}" value="${+settings.targets?.[id]||0}" aria-label="${esc(n)} target hours"></label>`).join('');$('#tDate').value=settings.goalDate||DEF.goalDate;tdlg.showModal()};
 $('#tClose').onclick=()=>tdlg.close();
 $('#tf').addEventListener('submit',async e=>{e.preventDefault();const next={targets:Object.fromEntries([...CATS.map(c=>c.id),'lead'].map(id=>[id,Math.max(0,+$('#tg-'+id).value||0)])),goalDate:$('#tDate').value||DEF.goalDate};
-  tdlg.close();if(!gh()){openGh();return}try{await commit(d=>{d.settings=next;return d},'Update targets');toast('Targets saved')}catch{toast('Couldn’t save targets.');load()}});
+  tdlg.close();if(!gh()){openGh();return}try{await commit(d=>{d.settings={...(d.settings||{}),targets:next.targets,goalDate:next.goalDate};return d},'Update targets');toast('Targets saved')}catch{toast('Couldn’t save targets.');load()}});
 
 /* ---------- events ---------- */
 $('#newBtn').onclick=()=>openDlg({cat:view==='entries'&&F.cat?F.cat:undefined});
