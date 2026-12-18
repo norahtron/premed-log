@@ -262,6 +262,12 @@ details[open]{padding-bottom:14px}
 .catc span{flex:1;font-weight:600}.catc input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:2px;cursor:pointer}
 .catc .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
 input[type=range]{width:100%;accent-color:var(--btn)}
+.cat.ov{cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+@media(hover:hover){.cat.ov:hover{transform:translateY(-2px)}}
+.more{display:inline-flex;align-items:center;gap:6px;margin-top:12px;border:0;background:none;padding:6px 0;min-height:36px;font-weight:700;font-size:14px;color:var(--c)}
+.more:hover span{transform:translateX(3px)}.more span{transition:transform .15s}
+#cdlg{width:min(640px,calc(100% - 24px))}
+#cdlg .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .btnrow .ghost{font-size:14px;padding:8px 12px;min-height:40px}
 </style>
 <script>
@@ -398,6 +404,16 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
 </main>
 <div id="selBar" hidden><span id="selTxt"></span><button type="button" class="ghost" id="selCancel">Cancel</button><button type="button" class="pri danger-btn" id="selDel">Delete</button></div>
 
+<dialog id="cdlg" aria-labelledby="cTitle">
+<div style="display:grid;gap:14px">
+  <div class="dh"><h2 id="cTitle"></h2><button type="button" class="x" id="cClose" aria-label="Close">×</button></div>
+  <div class="slots" id="cStats" style="margin:0"></div>
+  <div class="seg" id="cSort" role="group" aria-label="Sort"><button type="button" class="ghost" data-cs="date">Newest dates</button><button type="button" class="ghost" data-cs="added">Recently added</button></div>
+  <ul class="rows" id="cList" style="max-height:52vh;overflow:auto;margin:0"></ul>
+  <div class="dact"><button type="button" class="ghost" id="cMore"></button><span class="sp"></span><button type="button" class="ghost" id="cBulk">Bulk add</button><button type="button" class="pri" id="cLog">+ Log hours</button></div>
+</div>
+</dialog>
+
 <dialog id="jdlg" aria-labelledby="jTitle">
 <form id="jf">
   <div class="dh"><h2 id="jTitle">Which session is this about?</h2><button type="button" class="x" id="jClose" aria-label="Close">×</button></div>
@@ -440,6 +456,7 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
     <label class="tog"><input type="radio" name="bmode" id="bm-rec" value="rec"><span>Recurring sessions</span></label>
   </fieldset>
   <fieldset class="seg" id="bCat"><legend>Category</legend></fieldset>
+  <p class="help" id="bCatErr" hidden style="margin:-6px 0 0;color:var(--clinical);font-weight:600">Pick a category first.</p>
   <label class="f">Activity<input id="bTag" list="bTagList" required autocomplete="off" placeholder="e.g. Wind Symphony"></label>
   <datalist id="bTagList"></datalist>
   <label class="f">Description<input id="bDesc" required autocomplete="off" placeholder="e.g. Rehearsal"></label>
@@ -579,10 +596,11 @@ function goalLabel(){const g=pd(settings.goalDate||DEF.goalDate);return MON[g.ge
 function targetMeta(h,tg,n){const wl=weeksLeft();if(!tg)return n?`${n} entries`:'Nothing logged yet';return h>=tg?`Target of ${fmt(tg)} h reached`:`${Math.round(h/tg*100)}% · ${wl>0?fmt((tg-h)/wl)+' h/week to hit '+goalLabel():fmt(tg-h)+' h to go'}`}
 function card(id,name,color,es,tg,tags,extra){
   const h=sum(es),p=tg?Math.min(100,h/tg*100):0;
-  return `<article class="cat" style="--c:${color}"><div class="ct"><span class="dot"></span><h3>${esc(name)}</h3><button class="add" type="button" data-add="${id}" aria-label="Log ${esc(name)} hours">+</button></div>
+  return `<article class="cat ov" data-catcard="${id}" style="--c:${color}"><div class="ct"><span class="dot"></span><h3>${esc(name)}</h3><button class="add" type="button" data-add="${id}" aria-label="Log ${esc(name)} hours">+</button></div>
   <p class="big">${fmt(h)}<small>${tg?'/ '+fmt(tg)+' h':'h'}</small></p>
   ${tg?`<div class="bar"><i style="width:${p}%"></i></div>`:''}<p class="meta">${esc(targetMeta(h,tg,es.length))}</p>${extra?`<p class="meta">${esc(extra)}</p>`:''}
-  ${tags.length?`<div class="chips">${tags.slice(0,4).map(([n,v])=>`<button class="chip" type="button" data-tag="${esc(n)}">${esc(n)} <b>${fmt(v)}</b></button>`).join('')}</div>`:''}</article>`}
+  ${tags.length?`<div class="chips">${tags.slice(0,4).map(([n,v])=>`<button class="chip" type="button" data-tag="${esc(n)}">${esc(n)} <b>${fmt(v)}</b></button>`).join('')}</div>`:''}
+  ${es.length?`<button class="more" type="button" data-catopen="${id}">Recent entries <span aria-hidden="true">→</span></button>`:''}</article>`}
 function renderOverview(){
   const total=sum(entries),t=today(),ym=t.slice(0,7),yr=t.slice(0,4);
   $('#heroTitle').innerHTML=loaded?fmt(total)+' <span>hours logged</span>':'Loading your log…';
@@ -914,15 +932,17 @@ function bRender(){const lump=bMode()==='lump';$('#bRec').hidden=lump;$('#bRec')
   $('#bSum').textContent=n?`Adds ${n} entries${h?' · '+fmt(n*h)+' h':''}`:''}
 function openBulk(d={}){
   skip.clear();$('#bf').reset();$('#bm-lump').checked=true;
-  const r=$('#bcat-'+(d.cat||'hobbies'));if(r)r.checked=true;
+  const r=d.cat&&$('#bcat-'+d.cat);if(r)r.checked=true;$('#bCatErr').hidden=true;
   $('#bTag').value=d.tag||'';$('#bTagList').innerHTML=allActNames().map(t=>`<option value="${esc(t)}"></option>`).join('');
   if(d.tag){const last=sorted().find(x=>x.tag===d.tag);if(last){$('#bl-lead').checked=!!last.lead;$('#bl-paid').checked=!!last.paid}}
   $('#bTo').value=today();bRender();bdlg.showModal()}
 $('#bClose').onclick=()=>bdlg.close();
+$('#bCat').addEventListener('change',()=>{$('#bCatErr').hidden=true});
 $('#bf').addEventListener('input',e=>{if(e.target.id==='bTag'){const last=sorted().find(x=>x.tag===e.target.value.trim());if(last){const r=$('#bcat-'+last.cat);if(r)r.checked=true;$('#bl-lead').checked=!!last.lead;$('#bl-paid').checked=!!last.paid}}bRender()});
 $('#bDates').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=b.dataset.d;skip.has(d)?skip.delete(d):skip.add(d);bRender()});
 $('#bf').addEventListener('submit',async e=>{e.preventDefault();
-  const tag=$('#bTag').value.trim(),desc=$('#bDesc').value.trim(),cat=document.querySelector('#bCat input:checked')?.value||'hobbies',notes=$('#bNotes').value.trim();
+  const tag=$('#bTag').value.trim(),desc=$('#bDesc').value.trim(),cat=document.querySelector('#bCat input:checked')?.value,notes=$('#bNotes').value.trim();
+  if(!cat){$('#bCatErr').hidden=false;$('#bCat input').focus();return}
   if(!tag){$('#bTag').focus();return}if(!desc){$('#bDesc').focus();return}
   const fl={};for(const f of FLAGS)if($('#bl-'+f.id).checked)fl[f.id]=true;
   const base={cat,tag,desc,...fl,...(notes?{notes}:{})},now=Date.now();let docs=[];
@@ -933,7 +953,8 @@ $('#bf').addEventListener('submit',async e=>{e.preventDefault();
   if(!gh()){bdlg.close();openGh();return}
   bdlg.close();const ids=new Set(docs.map(x=>x.id));
   try{await commit(d=>{d.entries=d.entries.filter(x=>!ids.has(x.id)).concat(docs);return d},`Bulk add ${docs.length} ${tag}`.slice(0,72));
-    toast(`Added ${docs.length} ${docs.length===1?'entry':'entries'} · ${fmt(sum(docs))} h`,()=>commit(d=>{d.entries=d.entries.filter(x=>!ids.has(x.id));return d},`Undo bulk add ${tag}`))}
+    const d0=docs.reduce((m,x)=>(x.from||x.date)<m?(x.from||x.date):m,'9999'),d1=docs.reduce((m,x)=>x.date>m?x.date:m,'');
+    toast(`Added ${fmt(sum(docs))} h to ${cname(cat)} · ${ldate(d0)}${d1!==d0?' – '+ldate(d1):''}`,()=>commit(d=>{d.entries=d.entries.filter(x=>!ids.has(x.id));return d},`Undo bulk add ${tag}`))}
   catch{toast('Couldn’t save to GitHub. Nothing was added.');load()}});
 
 /* ---------- storage: data.json in a private GitHub repo ---------- */
@@ -997,6 +1018,22 @@ function renderPick(){const q=$('#jSearch').value.trim().toLowerCase();
 $('#newJ').onclick=()=>{$('#jSearch').value='';renderPick();jdlg.showModal();setTimeout(()=>$('#jSearch').focus(),30)};
 $('#jSearch').addEventListener('input',renderPick);$('#jClose').onclick=()=>jdlg.close();
 $('#jPick').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const x=entries.find(y=>y.id===b.dataset.pick);jdlg.close();if(x)openDlg({...x,openJ:true},x.id)});
+const cdlg=$('#cdlg');let cdCat='',cdSort='date';
+function openCat(id){cdCat=id;cdSort='date';renderCat();cdlg.showModal()}
+function renderCat(){const lead=cdCat==='lead',es=entries.filter(e=>lead?e.lead:e.cat===cdCat),nm=lead?'Leadership':CAT[cdCat]?.name||cdCat;
+  $('#cdlg').style.setProperty('--c',lead?'var(--leadership)':cv(cdCat));$('#cTitle').innerHTML=`<span class="dot" style="display:inline-block;margin-right:10px;vertical-align:middle"></span>${esc(nm)}`;
+  const t=today(),ym=t.slice(0,7),yr=t.slice(0,4);
+  $('#cStats').innerHTML=[[fmt(sum(es))+' h','total'],[fmt(sum(es.filter(e=>(e.date||'').startsWith(ym))))+' h','this month'],[fmt(sum(es.filter(e=>(e.date||'').startsWith(yr))))+' h','in '+yr],[es.length,'entries']].map(([v,l])=>`<span class="slot"><b>${v}</b>${l}</span>`).join('');
+  document.querySelectorAll('#cSort button').forEach(b=>{const on=b.dataset.cs===cdSort;b.setAttribute('aria-pressed',on);b.style.cssText=on?'background:var(--btn);color:var(--btnink);border-color:var(--btn)':''});
+  const list=[...es].sort(cdSort==='added'?(a,b)=>(b.created||0)-(a.created||0):(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0)).slice(0,25);
+  $('#cList').innerHTML=list.length?list.map(e=>`<li>${rowHTML(e)}</li>`).join(''):'<li><p class="empty">Nothing logged here yet.</p></li>';
+  $('#cMore').textContent=es.length>25?`See all ${es.length} in Entries`:'Open in Entries'}
+$('#cClose').onclick=()=>cdlg.close();
+$('#cSort').addEventListener('click',e=>{const b=e.target.closest('[data-cs]');if(b){cdSort=b.dataset.cs;renderCat()}});
+$('#cList').addEventListener('click',e=>{const o=e.target.closest('[data-id]');if(!o)return;const x=entries.find(y=>y.id===o.dataset.id);if(x){cdlg.close();openDlg(x,x.id)}});
+$('#cLog').onclick=()=>{cdlg.close();cdCat==='lead'?openDlg({lead:true}):openDlg({cat:cdCat})};
+$('#cBulk').onclick=()=>{cdlg.close();openBulk(cdCat==='lead'?{}:{cat:cdCat})};
+$('#cMore').onclick=()=>{cdlg.close();Object.assign(F,{q:'',tag:'',year:'',cat:cdCat==='lead'?'':cdCat,flag:cdCat==='lead'?'lead':''});location.hash='entries';renderEntries()};
 $('#jNew').onclick=()=>{jdlg.close();openDlg({openJ:true})};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
@@ -1005,9 +1042,11 @@ document.addEventListener('click',e=>{
   const ac=e.target.closest('[data-act]');if(ac){if(selMode){const n=ac.dataset.act;sel.has(n)?sel.delete(n):sel.add(n);delArm=false;selUpdate()}else openAct(ac.dataset.act);return}
   const a=e.target.closest('[data-add]');if(a){a.dataset.add==='lead'?openDlg({lead:true}):openDlg({cat:a.dataset.add});return}
   const r=e.target.closest('[data-rep]');if(r){const x=entries.find(y=>y.id===r.dataset.rep);if(x)openDlg({cat:x.cat,tag:x.tag,desc:x.desc,hours:x.from?'':x.hours,lead:x.lead,paid:x.paid});return}
+  const co=e.target.closest('[data-catopen]');if(co){openCat(co.dataset.catopen);return}
   const t=e.target.closest('[data-tag]');if(t){Object.assign(F,{q:'',cat:'',flag:'',year:'',tag:t.dataset.tag});location.hash='entries';return}
   const p=e.target.closest('[data-p]');if(p){period=p.dataset.p;renderStats();return}
-  const o=e.target.closest('[data-id]');if(o){const x=entries.find(y=>y.id===o.dataset.id);if(x)openDlg(x,x.id)}});
+  const o=e.target.closest('[data-id]');if(o){const x=entries.find(y=>y.id===o.dataset.id);if(x)openDlg(x,x.id);return}
+  const cc=e.target.closest('[data-catcard]');if(cc&&!e.target.closest('button,a,input')&&!getSelection().toString())openCat(cc.dataset.catcard)});
 $('#q').addEventListener('input',e=>{F.q=e.target.value;renderEntries()});
 $('#fc').addEventListener('change',e=>{F.cat=e.target.value;F.tag='';renderEntries()});
 $('#ft').addEventListener('change',e=>{F.tag=e.target.value;renderEntries()});
