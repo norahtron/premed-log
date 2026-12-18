@@ -436,8 +436,8 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
 <form id="bf">
   <div class="dh"><h2 id="bTitle">Bulk add hours</h2><button type="button" class="x" id="bClose" aria-label="Close">×</button></div>
   <fieldset class="flags"><legend>How</legend>
-    <label class="tog"><input type="radio" name="bmode" id="bm-rec" value="rec" checked><span>Recurring sessions</span></label>
-    <label class="tog"><input type="radio" name="bmode" id="bm-lump" value="lump"><span>One lump sum</span></label>
+    <label class="tog"><input type="radio" name="bmode" id="bm-lump" value="lump" checked><span>Total hours</span></label>
+    <label class="tog"><input type="radio" name="bmode" id="bm-rec" value="rec"><span>Recurring sessions</span></label>
   </fieldset>
   <fieldset class="seg" id="bCat"><legend>Category</legend></fieldset>
   <label class="f">Activity<input id="bTag" list="bTagList" required autocomplete="off" placeholder="e.g. Wind Symphony"></label>
@@ -456,8 +456,9 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
     <p class="help" style="margin:0">Tap a date to skip it (breaks, missed sessions).</p>
     <div class="dates" id="bDates"></div>
   </div>
-  <div id="bLump" hidden><label class="f">Total hours<input type="number" id="bTotal" min="0" step="0.5" inputmode="decimal"></label>
-    <p class="help" style="margin:6px 0 0">Saved as one entry dated on the end date, so Stats counts it in that month. Use Recurring if you want it spread across months.</p></div>
+  <div id="bLump" hidden style="display:grid;gap:10px"><div class="r2"><label class="f">Total hours<input type="number" id="bTotal" min="0" step="0.5" inputmode="decimal" placeholder="e.g. 60"></label>
+    <label class="f">Save as<select id="bSplit"><option value="month">One entry per month</option><option value="one">One entry for the whole range</option></select></label></div>
+    <p class="help" style="margin:0" id="bLumpHelp"></p></div>
   <label class="f">Notes for every entry (optional)<input id="bNotes" autocomplete="off"></label>
   <div class="dact"><span class="sp" id="bSum" style="font-weight:700"></span><button type="submit" class="pri">Add</button></div>
 </form>
@@ -897,13 +898,22 @@ function bDates(){const a=$('#bFrom').value,b=$('#bTo').value;if(!a||!b||a>b)ret
   const s=pd(a),e=pd(b),w0=new Date(s);w0.setDate(w0.getDate()-w0.getDay());const out=[];
   for(const d=new Date(s);d<=e&&out.length<1500;d.setDate(d.getDate()+1)){const wk=Math.floor(Math.round((d-w0)/864e5)/7);if(days.has(d.getDay())&&wk%every===0)out.push(ds(d))}
   return out}
-function bRender(){const lump=bMode()==='lump';$('#bRec').hidden=lump;$('#bLump').hidden=!lump;
-  if(lump){const t=+$('#bTotal').value||0;$('#bSum').textContent=t?`Adds 1 entry · ${fmt(t)} h`:'';return}
+// split a total over a date range: one piece per calendar month, weighted by days in range; hours in 0.25 steps, remainder on the last piece
+function lumpParts(a,b,t,split){if(!a||!b||a>b||!(t>0))return [];if(split==='one')return [{from:a,date:b,hours:Math.round(t*100)/100}];
+  const s=pd(a),e=pd(b),parts=[];let cur=new Date(s);
+  while(cur<=e){const me=new Date(cur.getFullYear(),cur.getMonth()+1,0),end=me<e?me:e;parts.push({from:ds(cur),date:ds(end),days:Math.round((end-cur)/864e5)+1});cur=new Date(end);cur.setDate(cur.getDate()+1)}
+  const tot=parts.reduce((x,p)=>x+p.days,0);let left=Math.round(t*100)/100;
+  parts.forEach((p,i)=>{p.hours=i===parts.length-1?Math.round(left*100)/100:Math.round(t*p.days/tot*4)/4;left-=p.hours;delete p.days});
+  return parts.filter(p=>p.hours>0)}
+function bRender(){const lump=bMode()==='lump';$('#bRec').hidden=lump;$('#bRec').style.display=lump?'none':'grid';$('#bLump').hidden=!lump;$('#bLump').style.display=lump?'grid':'none';
+  if(lump){const t=+$('#bTotal').value||0,ps=lumpParts($('#bFrom').value,$('#bTo').value,t,$('#bSplit').value);
+    $('#bLumpHelp').textContent=$('#bSplit').value==='one'?'Saved as one entry dated on the end date, so Stats counts it all in that month.':ps.length>1?'Split by days in each month: '+ps.map(p=>MON[pd(p.date).getMonth()]+' ’'+p.date.slice(2,4)+' '+fmt(p.hours)+' h').slice(0,8).join(' · ')+(ps.length>8?' …':''):'Each month gets its share, so monthly and yearly stats stay accurate.';
+    $('#bSum').textContent=ps.length?`Adds ${ps.length} ${ps.length===1?'entry':'entries'} · ${fmt(t)} h`:'';return}
   const all=bDates(),h=+$('#bHrs').value||0,n=all.filter(d=>!skip.has(d)).length;
   $('#bDates').innerHTML=all.length?all.map(d=>`<button type="button" data-d="${d}"${skip.has(d)?' class="off"':''}>${esc(sdate(d))}</button>`).join(''):'<p class="help" style="margin:0">Pick dates and days to see sessions.</p>';
   $('#bSum').textContent=n?`Adds ${n} entries${h?' · '+fmt(n*h)+' h':''}`:''}
 function openBulk(d={}){
-  skip.clear();$('#bf').reset();$('#bm-rec').checked=true;
+  skip.clear();$('#bf').reset();$('#bm-lump').checked=true;
   const r=$('#bcat-'+(d.cat||'hobbies'));if(r)r.checked=true;
   $('#bTag').value=d.tag||'';$('#bTagList').innerHTML=allActNames().map(t=>`<option value="${esc(t)}"></option>`).join('');
   if(d.tag){const last=sorted().find(x=>x.tag===d.tag);if(last){$('#bl-lead').checked=!!last.lead;$('#bl-paid').checked=!!last.paid}}
@@ -917,7 +927,7 @@ $('#bf').addEventListener('submit',async e=>{e.preventDefault();
   const fl={};for(const f of FLAGS)if($('#bl-'+f.id).checked)fl[f.id]=true;
   const base={cat,tag,desc,...fl,...(notes?{notes}:{})},now=Date.now();let docs=[];
   if(bMode()==='lump'){const t=+$('#bTotal').value||0,a=$('#bFrom').value,b=$('#bTo').value;if(!(t>0)){$('#bTotal').focus();return}if(!a||!b||a>b){$('#bFrom').focus();return}
-    docs=[{id:newId('b'),...base,date:b,from:a,hours:Math.round(t*100)/100,created:now,updated:now}]}
+    docs=lumpParts(a,b,t,$('#bSplit').value).map((p,i)=>({id:newId('b')+i,...base,...p,created:now+i,updated:now}))}
   else{const h=+$('#bHrs').value||0;if(!(h>0)){$('#bHrs').focus();return}const ds2=bDates().filter(d=>!skip.has(d));if(!ds2.length){$('#bFrom').focus();return}
     docs=ds2.map((d,i)=>({id:newId('b')+i,...base,date:d,hours:Math.round(h*100)/100,created:now+i,updated:now}))}
   if(!gh()){bdlg.close();openGh();return}
