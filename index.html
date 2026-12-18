@@ -392,6 +392,16 @@ try{THEME.apply(JSON.parse(localStorage.getItem('plog.theme')||'null'))}catch(e)
       <div class="btnrow" style="margin-top:12px"><button class="ghost" id="thCatReset" type="button">Reset colors</button></div></div>
     <div class="card"><h2>Activities tab</h2>
       <div class="srow"><label class="lab" for="sMin">Hide activities with fewer than this many hours</label><input type="number" id="sMin" min="0" max="500" step="1" inputmode="decimal" style="max-width:120px"><p class="help">Upcoming activities and ones picked for AMCAS always show. Any activity can be set to always show or always hide in its profile, or with Select on the Activities tab. Hidden ones stay one click away, and their hours still count everywhere.</p></div></div>
+    <div class="card"><h2>Calendar reminders</h2>
+      <p class="help" style="margin:0 0 8px">Get a nudge from Google Calendar when a shift, lab session or shadowing day ends. Tapping it opens this log with the activity, date and hours filled in. It runs as a small script in your own Google account, so nothing about your calendar passes through this site.</p>
+      <ol class="help" style="margin:0 0 10px;padding-left:20px;line-height:1.6">
+        <li>Press <b>Copy script</b>. It comes with your current activities already listed.</li>
+        <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> (new project), delete what's there and paste.</li>
+        <li>Under <code>RULES</code>, add words that appear in your calendar titles for each activity, e.g. <code>['hillcrest', 'cna shift']</code>. Delete lines you don't want reminders for.</li>
+        <li>Pick <b>setup</b> in the function menu at the top, press <b>Run</b> and allow calendar access.</li>
+      </ol>
+      <p class="help" style="margin:0 0 10px">Reminders land on a new "Log reminders" calendar. For a one-off, put <code>#log</code> in any event's title. Run <b>stop</b> in the script to turn it off.</p>
+      <div class="btnrow"><button class="ghost" id="calCopy" type="button">Copy script</button></div></div>
     <div class="card"><h2>Goals and data</h2>
       <div class="srow"><div class="seg"><button class="ghost" type="button" data-go="targetsBtn">Edit targets and goal date</button><button class="ghost" type="button" data-go="bkBtn">Download backup</button><button class="ghost" type="button" data-go="syncBtn">Data connection</button></div>
       <p class="help">Your data lives in your private GitHub repo. A backup file is a good idea before big changes.</p></div></div>
@@ -890,7 +900,9 @@ $('#thCats').addEventListener('input',e=>{const c=e.target.dataset.cc;if(c){them
 $('#thCats').addEventListener('change',e=>{const c=e.target.dataset.cc;if(c)setTheme({cats:{...theme.cats,[c]:e.target.value}})});
 $('#sMin').addEventListener('change',e=>{const v=+e.target.value,n=Number.isFinite(v)&&e.target.value!==''?Math.max(0,Math.min(500,v)):10;e.target.value=n;settings={...settings,minHours:n};if(!gh())return;
   commit(d=>{const s={...(d.settings||{}),minHours:n};delete s.minEntries;d.settings=s;return d},'Hide activities under '+n+' h').catch(()=>toast('Couldn’t save that setting.'))});
-function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'overview';if(view!=='activities'&&selMode)setSel(false);
+function route(){let h=location.hash.slice(1);
+  if(/^log(\?|$)/.test(h)){const q=new URLSearchParams(h.slice(4));history.replaceState(null,'',location.pathname+location.search+'#overview');h='overview';setTimeout(()=>((loaded||!gh()||!bootP)?Promise.resolve():bootP.catch(()=>{})).then(()=>openFromLink(q)),0)}
+  view=VIEWS.includes(h)?h:'overview';if(view!=='activities'&&selMode)setSel(false);
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view));render()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
@@ -904,7 +916,7 @@ const curCat=()=>document.querySelector('#fCat input:checked')?.value||'clinical
 function refreshTagChips(){const c=curCat();$('#tagChips').innerHTML=recentTags(c).map(t=>`<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('');
   $('#tagList').innerHTML=allActNames().map(t=>`<option value="${esc(t)}"></option>`).join('')}
 function readForm(){return {cat:curCat(),tag:$('#fTag').value,desc:$('#fDesc').value,date:$('#fDate').value,hours:$('#fHours').value,notes:$('#fNotes').value,journal:$('#fJournal').value,lead:$('#fl-lead').checked,paid:$('#fl-paid').checked,patient:$('#fl-patient').checked}}
-let editFrom='';
+let editFrom='',bootP=null;
 function openDlg(d={},id=null){
   editId=id;editFrom=d.from||'';$('#dTitle').textContent=id?'Edit entry':'Log hours';$('#dDel').hidden=!id;$('#dMore').hidden=!!id;
   const c=d.cat||'clinical';const r=$('#cat-'+c);if(r)r.checked=true;
@@ -913,6 +925,15 @@ function openDlg(d={},id=null){
   for(const f of FLAGS)$('#fl-'+f.id).checked=!!d[f.id];
   refreshTagChips();if(!dlg.open)dlg.showModal();setTimeout(()=>(d.tag?$('#fDesc'):$('#fTag')).focus(),30)}
 function closeDlg(){dlg.close();editId=null}
+// links from the calendar reminder script: #log?tag=..&cat=..&desc=..&date=YYYY-MM-DD&hours=N
+function openFromLink(q){
+  const g=k=>(q.get(k)||'').trim().slice(0,200);
+  const d={tag:g('tag'),desc:g('desc')},cat=g('cat'),date=g('date'),h=parseFloat(g('hours'));
+  if(CATS.some(c=>c.id===cat))d.cat=cat;if(/^\d{4}-\d{2}-\d{2}$/.test(date))d.date=date;if(h>0&&h<=24)d.hours=Math.round(h*4)/4;
+  const last=d.tag&&sorted().find(x=>x.tag===d.tag);if(last){if(!d.cat)d.cat=last.cat;d.lead=!!last.lead;d.paid=!!last.paid}
+  openDlg(d);
+  const dup=d.date&&entries.find(x=>x.date===d.date&&x.tag===d.tag&&(x.desc===d.desc||!d.tag));
+  toast(dup?'Looks like you already logged this on '+sdate(d.date)+'. Close this if so.':'From your calendar. Check the hours, then Save.')}
 function prefill(t,setCat){if(editId)return;const last=sorted().find(x=>x.tag===t);if(!last)return;
   if(setCat){const r=$('#cat-'+last.cat);if(r){r.checked=true;refreshTagChips()}}
   $('#fl-lead').checked=!!last.lead;$('#fl-paid').checked=!!last.paid;
@@ -1099,10 +1120,17 @@ $('#csvBtn').onclick=async()=>{try{await navigator.clipboard.writeText(csv());to
 $('#jq').addEventListener('input',renderJournal);$('#jpat').addEventListener('change',renderJournal);
 const anyOpen=()=>!!document.querySelector('dialog[open]');
 addEventListener('keydown',e=>{if(e.key==='n'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)&&!anyOpen()){e.preventDefault();openDlg({})}});
+$('#calCopy').onclick=async()=>{
+  try{let src=await (await fetch('calendar-reminders.gs',{cache:'no-cache'})).text();
+    const names=allActNames().filter(n=>!kidsOf(n).length).map(actInfo).filter(i=>i.status!=='past'&&i.p.vis!=='hide');
+    const rules=names.map(i=>`  { activity: ${JSON.stringify(i.n)}, cat: '${i.cat||'volunteering'}', match: [${JSON.stringify(i.n.toLowerCase())}] },`).join('\n');
+    src=src.replace('  /*RULES*/',rules||'  /*RULES*/');
+    await navigator.clipboard.writeText(src);toast('Script copied with '+names.length+' activities. Paste it into Apps Script.')}
+  catch{toast('Couldn’t copy the script. Try again.')}};
 /* ---------- boot ---------- */
 route();
 {const c=LS.get('plog.cache');if(c&&gh()){loaded=true;apply({entries:c.entries||[],settings:c.settings,activities:c.activities||{}})}}
-load();
+bootP=load();
 // pick up changes made on another device when you come back to this tab
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&gh()&&!anyOpen())chain.then(()=>load())});
 }
